@@ -1,0 +1,103 @@
+{
+  "id": "openclaw-memcontext",
+  "name": "MemContext",
+  "description": "Hosted long-term memory for OpenClaw, shared with Claude Code, Codex, Cursor, ChatGPT and every other AI app through MemContext.in.",
+  "version": "2.0.0",
+  "kind": "memory",
+  "categories": ["memory"],
+  "skills": ["./skills"],
+  "contracts": {
+    "conversationAccess": ["read"]
+  },
+  "cliCommands": [
+    {
+      "name": "memcontext",
+      "description": "Connect, check and search MemContext memory",
+      "hasSubcommands": true
+    }
+  ],
+  "uiHints": {
+    "apiKey": {
+      "label": "MemContext API Key",
+      "sensitive": true,
+      "placeholder": "mc_...",
+      "help": "Optional. Leave empty to use `npx memcontext-plugin login` / MEMCONTEXT_API_KEY, or set ${MEMCONTEXT_OPENCLAW_API_KEY}."
+    },
+    "apiUrl": {
+      "label": "MemContext API URL",
+      "placeholder": "https://api.memcontext.in",
+      "help": "Hosted MemContext API base URL.",
+      "advanced": true
+    },
+    "project": {
+      "label": "Project Scope",
+      "placeholder": "memcontext",
+      "help": "Fixed project used when Project Strategy is \"config\". Otherwise derived from the workspace git remote.",
+      "advanced": true
+    },
+    "projectStrategy": {
+      "label": "Project Strategy",
+      "help": "workspace (git remote repo name), config (fixed project) or none.",
+      "advanced": true
+    },
+    "autoRecall": {
+      "label": "Auto Recall",
+      "help": "Inject the session memory block on the first turn and prompt-relevant memories every turn."
+    },
+    "autoCapture": {
+      "label": "Auto Capture",
+      "help": "Send each finished turn to MemContext so durable facts are extracted server-side."
+    },
+    "allowSharedChats": {
+      "label": "Allow Shared Chats",
+      "help": "Also use your memory (recall, tools, capture) in group, channel and other-person conversations. Off by default.",
+      "advanced": true
+    },
+    "maxRecallResults": {
+      "label": "Max Recall Results",
+      "placeholder": "5",
+      "help": "Maximum results for memcontext_search and /recall.",
+      "advanced": true
+    },
+    "flushOnReset": {
+      "label": "Flush On Reset",
+      "help": "Finalize the transcript before a session reset.",
+      "advanced": true
+    },
+    "flushOnCompaction": {
+      "label": "Flush On Compaction",
+      "help": "Finalize the transcript before compaction and save the compaction summary as the in-progress handoff.",
+      "advanced": true
+    },
+    "requestTimeoutMs": {
+      "label": "Request Timeout",
+      "placeholder": "8000",
+      "help": "HTTP timeout in milliseconds for MemContext API calls.",
+      "advanced": true
+    },
+    "debug": {
+      "label": "Debug Logging",
+      "help": "Enable verbose logs for plugin actions and API calls.",
+      "advanced": true
+    }
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "apiKey": { "type": "string" },
+      "apiUrl": { "type": "string" },
+      "project": { "type": "string" },
+      "projectStrategy": { "type": "string", "enum": ["workspace", "config", "none"] },
+      "autoRecall": { "type": "boolean" },
+      "autoCapture": { "type": "boolean" },
+      "allowSharedChats": { "type": "boolean" },
+      "maxRecallResults": { "type": "number", "minimum": 1, "maximum": 10 },
+      "flushOnReset": { "type": "boolean" },
+      "flushOnCompaction": { "type": "boolean" },
+      "requestTimeoutMs": { "type": "number", "minimum": 1000, "maximum": 30000 },
+      "debug": { "type": "boolean" }
+    },
+    "required": []
+  }
+}

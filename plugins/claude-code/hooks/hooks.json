@@ -1,0 +1,47 @@
+{
+  "description": "MemContext: SessionStart loads memory, UserPromptSubmit recalls prompt-relevant memory, Stop/PreCompact/SessionEnd capture the conversation, PostCompact saves the handoff.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/hook.cjs\" claude-code session-start", "timeout": 15 }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/hook.cjs\" claude-code prompt", "timeout": 8 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/hook.cjs\" claude-code stop", "timeout": 30, "async": true }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/hook.cjs\" claude-code pre-compact", "timeout": 30 }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/hook.cjs\" claude-code post-compact", "timeout": 15 }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/hook.cjs\" claude-code session-end", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}

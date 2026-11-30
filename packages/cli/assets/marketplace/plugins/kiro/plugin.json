@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "memcontext",
+  "version": "0.1.0",
+  "description": "Long-term memory shared across all your AI apps: loads relevant memory each session, captures what matters and hands off unfinished work.",
+  "author": {
+    "name": "MemContext",
+    "url": "https://memcontext.in"
+  },
+  "homepage": "https://memcontext.in",
+  "repository": "https://github.com/CyberBoyAyush/memcontext-plugins",
+  "license": "MIT",
+  "keywords": [
+    "memory",
+    "remember",
+    "recall",
+    "memcontext",
+    "previous session",
+    "what did we decide",
+    "continue where we left off",
+    "preference",
+    "convention"
+  ]
+}

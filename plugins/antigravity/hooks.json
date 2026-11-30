@@ -1,0 +1,8 @@
+{
+  "memcontext": {
+    "enabled": true,
+    "SessionStart": [{ "type": "command", "command": "node ./dist/hook.cjs antigravity session-start", "timeout": 15 }],
+    "PreInvocation": [{ "type": "command", "command": "node ./dist/hook.cjs antigravity prompt", "timeout": 8 }],
+    "Stop": [{ "type": "command", "command": "node ./dist/hook.cjs antigravity stop", "timeout": 30 }]
+  }
+}

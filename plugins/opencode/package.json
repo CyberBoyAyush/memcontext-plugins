@@ -1,0 +1,41 @@
+{
+  "name": "opencode-memcontext",
+  "version": "0.1.0",
+  "description": "MemContext long-term memory for OpenCode and Kilo Code: recalls relevant memory every turn, captures conversations, and adds the MemContext MCP server and skills.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./server": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "kilo",
+    "kilocode",
+    "memcontext",
+    "memory",
+    "mcp",
+    "ai",
+    "agent"
+  ],
+  "homepage": "https://memcontext.in",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CyberBoyAyush/memcontext-plugins.git",
+    "directory": "plugins/opencode"
+  },
+  "engines": {
+    "node": ">=18.18"
+  }
+}

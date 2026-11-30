@@ -1,0 +1,12 @@
+{
+  "name": "@memcontext/plugin-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared runtime for MemContext agent plugins: auth, API client, hooks, transcripts. Bundled into each plugin, never published on its own.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

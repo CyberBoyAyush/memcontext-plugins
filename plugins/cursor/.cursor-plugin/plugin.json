@@ -1,0 +1,24 @@
+{
+  "name": "memcontext",
+  "displayName": "MemContext",
+  "description": "Long-term memory shared across all your AI apps: loads relevant memory each session, recalls it per prompt, captures what matters and hands off unfinished work.",
+  "version": "0.1.0",
+  "author": {
+    "name": "MemContext"
+  },
+  "homepage": "https://memcontext.in",
+  "repository": "https://github.com/CyberBoyAyush/memcontext-plugins",
+  "license": "MIT",
+  "keywords": [
+    "memory",
+    "context",
+    "mcp",
+    "memcontext"
+  ],
+  "rules": "rules",
+  "skills": "skills",
+  "commands": "commands",
+  "hooks": "hooks/hooks.json",
+  "mcpServers": "mcp.json",
+  "logo": "assets/logo.svg"
+}

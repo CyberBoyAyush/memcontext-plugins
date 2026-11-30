@@ -1,0 +1,7 @@
+# Snippet for ~/.hermes/config.yaml (the memcontext-plugin installer merges it for you).
+# Hermes handles OAuth for remote MCP servers: run `hermes mcp login memcontext` once.
+# Docs: https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp
+mcp_servers:
+  memcontext:
+    url: "https://mcp.memcontext.in/mcp"
+    auth: oauth

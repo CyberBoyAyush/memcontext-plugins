@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [{ "command": "node \"${CURSOR_PLUGIN_ROOT}/dist/hook.cjs\" cursor session-start", "timeout": 15 }],
+    "beforeSubmitPrompt": [{ "command": "node \"${CURSOR_PLUGIN_ROOT}/dist/hook.cjs\" cursor prompt", "timeout": 8 }],
+    "postToolUse": [{ "command": "node \"${CURSOR_PLUGIN_ROOT}/dist/hook.cjs\" cursor post-tool", "timeout": 5 }],
+    "stop": [{ "command": "node \"${CURSOR_PLUGIN_ROOT}/dist/hook.cjs\" cursor stop", "timeout": 30 }],
+    "preCompact": [{ "command": "node \"${CURSOR_PLUGIN_ROOT}/dist/hook.cjs\" cursor pre-compact", "timeout": 30 }],
+    "sessionEnd": [{ "command": "node \"${CURSOR_PLUGIN_ROOT}/dist/hook.cjs\" cursor session-end", "timeout": 15 }]
+  }
+}

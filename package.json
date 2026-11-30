@@ -1,0 +1,28 @@
+{
+  "name": "memcontext-plugins-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "MemContext plugins for every AI coding agent, plus the memcontext-plugin installer.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@9.0.0",
+  "engines": {
+    "node": ">=18.18"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check:dist": "node scripts/build.mjs --check",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "validate": "node scripts/validate.mjs",
+    "ci": "pnpm typecheck && pnpm test && pnpm build && pnpm validate && pnpm check:dist"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "esbuild": "^0.28.2",
+    "jsonc-parser": "^3.3.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.0"
+  }
+}

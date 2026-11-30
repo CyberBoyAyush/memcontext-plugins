@@ -1,0 +1,62 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${AUGMENT_PLUGIN_ROOT}/dist/hook.cjs\" augment session-start",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${AUGMENT_PLUGIN_ROOT}/dist/hook.cjs\" augment prompt",
+            "timeout": 8
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${AUGMENT_PLUGIN_ROOT}/dist/hook.cjs\" augment post-tool",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${AUGMENT_PLUGIN_ROOT}/dist/hook.cjs\" augment stop",
+            "timeout": 30,
+            "metadata": {
+              "includeConversationData": true
+            }
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${AUGMENT_PLUGIN_ROOT}/dist/hook.cjs\" augment session-end",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

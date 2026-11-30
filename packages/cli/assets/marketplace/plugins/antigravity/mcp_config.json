@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "memcontext": {
+      "serverUrl": "https://mcp.memcontext.in/mcp",
+      "tools": {
+        "search_memory": { "eager": true },
+        "save_memory": { "eager": true }
+      }
+    }
+  }
+}

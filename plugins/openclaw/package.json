@@ -1,0 +1,53 @@
+{
+  "name": "openclaw-memcontext",
+  "version": "2.0.0",
+  "type": "module",
+  "description": "OpenClaw memory plugin backed by MemContext: session memory and per-prompt recall, automatic capture, compaction handoffs, and memory tools.",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "files": [
+    "dist",
+    "skills",
+    "openclaw.plugin.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "keywords": [
+    "openclaw",
+    "openclaw-plugin",
+    "memcontext",
+    "memory",
+    "long-term-memory",
+    "ai",
+    "agent"
+  ],
+  "homepage": "https://memcontext.in",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CyberBoyAyush/memcontext-plugins.git",
+    "directory": "plugins/openclaw"
+  },
+  "openclaw": {
+    "extensions": [
+      "./dist/index.js"
+    ],
+    "install": {
+      "npmSpec": "openclaw-memcontext",
+      "defaultChoice": true
+    },
+    "compat": {
+      "pluginApi": ">=2026.3.11",
+      "minGatewayVersion": "2026.3.11"
+    },
+    "build": {
+      "openclawVersion": "2026.3.11",
+      "pluginSdkVersion": "2026.3.11"
+    }
+  },
+  "engines": {
+    "node": ">=18.18"
+  }
+}

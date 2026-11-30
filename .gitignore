@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+*.log
+coverage/
+.tmp/
+*.tgz
+__pycache__/
+*.pyc
+.env
+.env.*
+test/eval/results-*.json

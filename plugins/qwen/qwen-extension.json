@@ -1,0 +1,11 @@
+{
+  "name": "memcontext",
+  "version": "0.1.0",
+  "description": "Long-term memory shared across all your AI apps: loads relevant memory each session, captures what matters and hands off unfinished work.",
+  "contextFileName": "QWEN.md",
+  "mcpServers": {
+    "memcontext": {
+      "httpUrl": "https://mcp.memcontext.in/mcp"
+    }
+  }
+}

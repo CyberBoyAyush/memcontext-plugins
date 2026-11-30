@@ -1,0 +1,24 @@
+{
+  "name": "memcontext",
+  "owner": {
+    "name": "MemContext",
+    "url": "https://memcontext.in"
+  },
+  "metadata": {
+    "description": "Long-term memory shared across all your AI apps."
+  },
+  "plugins": [
+    {
+      "name": "memcontext",
+      "source": "./plugins/claude-code",
+      "description": "Loads relevant memory each session and prompt, captures what matters, hands off unfinished work.",
+      "category": "productivity",
+      "homepage": "https://memcontext.in",
+      "keywords": [
+        "memory",
+        "context",
+        "mcp"
+      ]
+    }
+  ]
+}

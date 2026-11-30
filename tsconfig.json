@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@memcontext/plugin-core": ["packages/core/src/index.ts"],
+      "@memcontext/plugin-core/*": ["packages/core/src/*"]
+    }
+  },
+  "include": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts", "plugins/opencode/src/**/*.ts", "plugins/openclaw/src/**/*.ts", "plugins/amp/src/**/*.ts", "plugins/opencode/test/**/*.ts", "plugins/openclaw/test/**/*.ts", "plugins/amp/test/**/*.ts", "test/**/*.ts"]
+}

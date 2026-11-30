@@ -1,0 +1,59 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${DEVIN_PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}/dist/hook.cjs\" devin session-start",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${DEVIN_PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}/dist/hook.cjs\" devin prompt",
+            "timeout": 8
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${DEVIN_PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}/dist/hook.cjs\" devin stop",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostCompaction": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${DEVIN_PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}/dist/hook.cjs\" devin post-compact",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${DEVIN_PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}/dist/hook.cjs\" devin session-end",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

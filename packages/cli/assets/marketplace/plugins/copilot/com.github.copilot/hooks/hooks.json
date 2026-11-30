@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/dist/hook.cjs\" copilot session-start",
+        "timeoutSec": 15,
+        "powershell": "node \"$env:PLUGIN_ROOT/dist/hook.cjs\" copilot session-start"
+      }
+    ],
+    "userPromptSubmitted": [
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/dist/hook.cjs\" copilot prompt",
+        "timeoutSec": 8,
+        "powershell": "node \"$env:PLUGIN_ROOT/dist/hook.cjs\" copilot prompt"
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/dist/hook.cjs\" copilot stop",
+        "timeoutSec": 30,
+        "powershell": "node \"$env:PLUGIN_ROOT/dist/hook.cjs\" copilot stop"
+      }
+    ],
+    "preCompact": [
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/dist/hook.cjs\" copilot pre-compact",
+        "timeoutSec": 30,
+        "powershell": "node \"$env:PLUGIN_ROOT/dist/hook.cjs\" copilot pre-compact"
+      }
+    ],
+    "sessionEnd": [
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/dist/hook.cjs\" copilot session-end",
+        "timeoutSec": 10,
+        "powershell": "node \"$env:PLUGIN_ROOT/dist/hook.cjs\" copilot session-end"
+      }
+    ]
+  }
+}

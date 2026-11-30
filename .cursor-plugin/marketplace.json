@@ -1,0 +1,16 @@
+{
+  "name": "memcontext",
+  "owner": {
+    "name": "MemContext"
+  },
+  "metadata": {
+    "description": "Long-term memory shared across all your AI apps."
+  },
+  "plugins": [
+    {
+      "name": "memcontext",
+      "source": "plugins/cursor",
+      "description": "Long-term memory shared across all your AI apps."
+    }
+  ]
+}

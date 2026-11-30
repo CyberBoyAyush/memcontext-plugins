@@ -1,0 +1,1 @@
+Check the MemContext connection: run `npx -y memcontext-plugin status` in the terminal and summarize the result in 3–5 short lines (connected or not, auth source, current project, memory found). If not connected, tell the user to run `npx memcontext-plugin login`.

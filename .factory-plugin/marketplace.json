@@ -1,0 +1,21 @@
+{
+  "name": "memcontext",
+  "owner": {
+    "name": "MemContext",
+    "url": "https://memcontext.in"
+  },
+  "plugins": [
+    {
+      "name": "memcontext",
+      "source": "./plugins/factory",
+      "description": "Loads relevant memory each session and prompt, captures what matters, hands off unfinished work.",
+      "category": "productivity",
+      "homepage": "https://memcontext.in",
+      "keywords": [
+        "memory",
+        "context",
+        "mcp"
+      ]
+    }
+  ]
+}

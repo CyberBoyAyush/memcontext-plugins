@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "memcontext-hermes"
+version = "0.1.0"
+description = "MemContext long-term memory plugin for Hermes Agent"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = []
+
+[project.urls]
+Homepage = "https://memcontext.in"
+Repository = "https://github.com/CyberBoyAyush/memcontext-plugins"
+
+[project.entry-points."hermes_agent.plugins"]
+memcontext = "memcontext_hermes"
+
+[tool.setuptools]
+packages = ["memcontext_hermes"]
+package-dir = { "memcontext_hermes" = "." }
+
+[tool.setuptools.package-data]
+memcontext_hermes = ["plugin.yaml", "mcp-servers.yaml", "skills/*/*.md", "skills/*/**/*"]

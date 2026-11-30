@@ -1,0 +1,59 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${DROID_PLUGIN_ROOT}/dist/hook.cjs\" factory session-start",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${DROID_PLUGIN_ROOT}/dist/hook.cjs\" factory prompt",
+            "timeout": 8
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${DROID_PLUGIN_ROOT}/dist/hook.cjs\" factory stop",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${DROID_PLUGIN_ROOT}/dist/hook.cjs\" factory pre-compact",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${DROID_PLUGIN_ROOT}/dist/hook.cjs\" factory session-end",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
