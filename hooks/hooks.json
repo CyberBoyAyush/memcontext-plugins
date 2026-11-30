@@ -1,0 +1,19 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "matcher": "*", "hooks": [{ "name": "memcontext-session-start", "type": "command", "command": "node \"${extensionPath}${/}dist${/}hook.cjs\" gemini-cli session-start", "timeout": 15000 }] }
+    ],
+    "BeforeAgent": [
+      { "matcher": "*", "hooks": [{ "name": "memcontext-recall", "type": "command", "command": "node \"${extensionPath}${/}dist${/}hook.cjs\" gemini-cli prompt", "timeout": 8000 }] }
+    ],
+    "AfterAgent": [
+      { "matcher": "*", "hooks": [{ "name": "memcontext-capture", "type": "command", "command": "node \"${extensionPath}${/}dist${/}hook.cjs\" gemini-cli stop", "timeout": 30000 }] }
+    ],
+    "PreCompress": [
+      { "matcher": "*", "hooks": [{ "name": "memcontext-precompress", "type": "command", "command": "node \"${extensionPath}${/}dist${/}hook.cjs\" gemini-cli pre-compact", "timeout": 30000 }] }
+    ],
+    "SessionEnd": [
+      { "matcher": "*", "hooks": [{ "name": "memcontext-session-end", "type": "command", "command": "node \"${extensionPath}${/}dist${/}hook.cjs\" gemini-cli session-end", "timeout": 10000 }] }
+    ]
+  }
+}

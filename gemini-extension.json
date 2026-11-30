@@ -1,0 +1,23 @@
+{
+  "name": "memcontext",
+  "version": "0.1.0",
+  "description": "Long-term memory shared across all your AI apps: loads relevant memory each session and prompt, captures what matters and hands off unfinished work.",
+  "contextFileName": "GEMINI.md",
+  "mcpServers": {
+    "memcontext": {
+      "httpUrl": "https://mcp.memcontext.in/mcp",
+      "oauth": {
+        "enabled": true,
+        "scopes": ["mcp:memories", "offline_access"]
+      }
+    }
+  },
+  "settings": [
+    {
+      "name": "MemContext API key (optional)",
+      "description": "Only needed if you do not run `npx memcontext-plugin login`. Create one at app.memcontext.in → API Keys.",
+      "envVar": "MEMCONTEXT_API_KEY",
+      "sensitive": true
+    }
+  ]
+}
