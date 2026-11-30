@@ -99,15 +99,8 @@ for (const p of ASSET_PLUGINS) {
   for (const [path, data] of expected) if (path.startsWith(base + sep) && !path.startsWith(assets)) put(join(assets, relative(root, path)), data);
 }
 put(join(root, "packages/cli/LICENSE"), readFileSync(join(root, "LICENSE")));
-// npm packages for OpenCode/Kilo and OpenClaw ship the license and a short README.
-const pkgReadme = (name, body) => `# ${name}\n\n${body}\n\nInstall everything at once with \`npx memcontext-plugin install\`, or see https://github.com/CyberBoyAyush/memcontext-plugins.\n\nMIT License.\n`;
-for (const [dir, name, body] of [
-  ["plugins/opencode", "opencode-memcontext", "MemContext long-term memory for OpenCode and Kilo Code: relevant memory on every turn, automatic capture, compaction handoffs, the MemContext MCP server and skills.\n\nAdd `\"opencode-memcontext@latest\"` to `plugins` (OpenCode 2.x) or `plugin` (OpenCode 1.x / Kilo) in your config, then sign in once with `npx memcontext-plugin login`."],
-  ["plugins/openclaw", "openclaw-memcontext", "MemContext long-term memory for OpenClaw: per-prompt recall, automatic capture, compaction handoffs, memory tools and commands.\n\n`openclaw plugins install openclaw-memcontext`, then `openclaw memcontext setup`."],
-]) {
-  put(join(root, dir, "LICENSE"), readFileSync(join(root, "LICENSE")));
-  put(join(root, dir, "README.md"), pkgReadme(name, body));
-}
+// npm packages for OpenCode/Kilo and OpenClaw ship the license (their READMEs are written by hand).
+for (const dir of ["plugins/opencode", "plugins/openclaw"]) put(join(root, dir, "LICENSE"), readFileSync(join(root, "LICENSE")));
 {
   // The CLI bundle inlines jsonc-parser (MIT); ship its notice with the package.
   const lic = ["LICENSE.md", "LICENSE"].map((n) => join(root, "node_modules/jsonc-parser", n)).find(existsSync);

@@ -1,108 +1,132 @@
 <p align="center">
-  <img src="assets/icon.png" width="88" alt="MemContext" />
+  <a href="https://memcontext.in">
+    <img src="https://raw.githubusercontent.com/CyberBoyAyush/memcontext-plugins/main/assets/icon.png" width="96" alt="MemContext logo" />
+  </a>
 </p>
 
 <h1 align="center">MemContext Plugins</h1>
 
 <p align="center">
-  Long-term memory for every AI coding agent — one install, shared across Claude Code, Codex, Cursor, Gemini, OpenCode and 20+ more.
+  <b>One memory for every AI coding agent.</b><br/>
+  Claude Code, Codex, Cursor, Gemini CLI, OpenCode, OpenClaw, Hermes, Amp and 20+ more remember your preferences,
+  your project's decisions and where you left off — across apps and sessions.
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/memcontext-plugin"><img src="https://img.shields.io/npm/v/memcontext-plugin?color=e8613c&label=memcontext-plugin" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/opencode-memcontext"><img src="https://img.shields.io/npm/v/opencode-memcontext?color=e8613c&label=opencode-memcontext" alt="opencode-memcontext" /></a>
+  <a href="https://www.npmjs.com/package/openclaw-memcontext"><img src="https://img.shields.io/npm/v/openclaw-memcontext?color=e8613c&label=openclaw-memcontext" alt="openclaw-memcontext" /></a>
+  <a href="https://github.com/CyberBoyAyush/memcontext-plugins/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-0b0b0b" alt="MIT license" /></a>
 </p>
 
 <p align="center">
   <a href="https://memcontext.in">Website</a> ·
   <a href="https://docs.memcontext.in">Docs</a> ·
-  <a href="https://app.memcontext.in">Dashboard</a>
+  <a href="https://app.memcontext.in">Dashboard</a> ·
+  <a href="https://github.com/CyberBoyAyush/memcontext-plugins">GitHub</a>
 </p>
 
 ---
+
+## Quick start
+
+You need [Node.js](https://nodejs.org) 18 or newer and a free [MemContext account](https://app.memcontext.in).
 
 ```bash
 npx memcontext-plugin install
 ```
 
-That command finds every AI app on your machine, installs the right MemContext plugin into each one, and signs you in once in the browser. Every agent then shares the same memory:
+That's it. The installer:
 
-- **Starts every session with context** — your preferences, the project's decisions and the "In progress" note from wherever you left off (any app).
-- **Recalls on every prompt** — memories relevant to what you just asked, deduplicated, with a hard 4 s budget so it never slows you down.
-- **Captures automatically** — conversation turns are sent to MemContext, which extracts durable facts in the background (secrets are redacted).
-- **Hands off unfinished work** — compaction summaries and `In progress:` notes become the next session's starting point.
-- **Ships skills** — `memcontext` (when to search/save/update), `memcontext-handoff`, `memcontext-index` (learn a repo).
+1. finds every AI app on your machine,
+2. installs the right MemContext plugin into each one,
+3. signs you in once in the browser — every plugin shares that sign-in.
 
-Plain MCP only gives an agent memory *tools*, which models often forget to call. The plugins load memory automatically through each agent's lifecycle hooks, and keep the MCP tools for explicit saves and searches.
+Restart your AI apps and start a new chat. Check everything with:
+
+```bash
+npx memcontext-plugin status
+```
+
+## What you get
+
+| | |
+|---|---|
+| 🧠 **Starts with context** | Every new session opens with your preferences, this project's decisions and the latest "In progress" note — even if you left off in a different app. |
+| 🔎 **Recalls as you type** | Each prompt pulls in only the memories relevant to it. Never repeats what was already shown, and never slows you down (hard 4-second budget). |
+| ✍️ **Remembers automatically** | Finished turns are sent to MemContext, which extracts lasting facts in the background. Secrets are redacted. |
+| 🔁 **Hands off unfinished work** | When a chat is compacted or you write an `In progress:` note, the next session picks it up — in any app. |
+| 🧰 **Skills + MCP tools** | `memcontext` (search, save, update), `memcontext-handoff` and `memcontext-index` (learn a repo), plus the MemContext MCP tools for explicit saves and searches. |
+| 🔒 **You stay in control** | Turn capture off globally or per repo, keep things out with `<private>…</private>`, and your opt-outs always win. |
+
+> **Why a plugin and not just MCP?** With MCP alone, the model has to *decide* to search memory — and it often doesn't. The plugins put the right memory in context before the first token, through each app's own lifecycle hooks. In our tests, Claude Code answered 6/6 memory questions with the plugin vs 4/6 with MCP only; Codex 6/6 vs 2/6.
 
 ## Supported apps
 
-| App | What you get | Installed via |
+| App | What you get | How it's installed |
 |---|---|---|
-| **Claude Code** | Session + per-prompt memory, capture, compaction handoff, skills, MCP, `/memcontext:memcontext-status` | Plugin marketplace |
-| **Codex CLI / ChatGPT desktop** | Session + per-prompt memory, capture, skills, MCP (trust the hooks once in `/hooks`) | Plugin + user hooks |
-| **Cursor** | Session memory, prompt recall (after the first tool call), capture, rules, skills, MCP | Local plugin |
-| **Gemini CLI** | Session + per-prompt memory, capture, skills, MCP, `GEMINI.md` | Extension |
+| **Claude Code** | Session + per-prompt memory, capture, compaction handoff, skills, MCP | Plugin marketplace |
+| **Codex CLI / ChatGPT desktop** | Session + per-prompt memory, capture, skills, MCP | Plugin + user hooks |
+| **Cursor** | Session memory, prompt recall, capture, rules, skills, MCP | Plugin |
+| **Gemini CLI** | Session + per-prompt memory, capture, skills, MCP | Extension |
 | **Antigravity** | Session + per-prompt memory, capture, rules, skills, MCP | Plugin |
-| **OpenCode** / **Kilo Code** | Per-call memory, capture, compaction handoff, skills, MCP | npm `opencode-memcontext` |
-| **Grok Build** | Capture, skills, MCP (Grok hooks cannot add context, so the skill loads memory via MCP) | Plugin marketplace |
-| **Factory Droid** · **Devin** · **Augment** · **GitHub Copilot CLI** | Hooks + skills + MCP per each app's capabilities (Copilot: session-start memory only) | Plugin |
-| **OpenClaw** | Per-prompt memory, capture, tools | npm `openclaw-memcontext` |
+| **OpenCode** · **Kilo Code** | Per-turn memory, capture, compaction handoff, skills, MCP | npm [`opencode-memcontext`](https://www.npmjs.com/package/opencode-memcontext) |
+| **OpenClaw** | Per-prompt memory, capture, memory tools, `/remember` `/recall` | npm [`openclaw-memcontext`](https://www.npmjs.com/package/openclaw-memcontext) |
 | **Hermes Agent** | Per-turn memory, capture, skills, MCP | Python plugin |
 | **Amp** | Per-turn memory, capture, skills, MCP | Plugin |
-| **Qwen Code** · **Kiro** | Skills + MCP (Kiro Power) | Extension / Power |
+| **Grok Build** | Capture, skills, MCP | Plugin marketplace |
+| **Factory Droid** · **Devin** · **Augment** · **GitHub Copilot CLI** | Hooks, skills and MCP (to each app's limits) | Plugin |
+| **Qwen Code** · **Kiro** | Skills + MCP | Extension / Power |
 | **VS Code** · **Zed** · **Warp** · **Cline** · **Windsurf** · **Goose** | MemContext MCP tools | MCP config |
-| **Claude.ai** · **ChatGPT** · **Gemini** (web) | MemContext connector | Manual (instructions printed) |
+| **Claude.ai** · **ChatGPT** · **Gemini** (web) | MemContext connector | Instructions printed by `install --all` |
 
-`npx memcontext-plugin list` shows what was detected and installed on your machine.
+Run `npx memcontext-plugin list` to see which of these are on your machine and what is installed.
 
-## Commands
+## Installer commands
 
 ```bash
-npx memcontext-plugin install                       # detect apps, install everywhere, sign in
+npx memcontext-plugin install                        # detect apps, install everywhere, sign in
 npx memcontext-plugin install --only claude-code,cursor
-npx memcontext-plugin install --dry-run             # print every step, change nothing
-npx memcontext-plugin update                        # refresh plugin files everywhere
-npx memcontext-plugin login                         # browser OAuth (shared by every plugin)
-npx memcontext-plugin login --api-key mc_…          # or an API key (CI, servers)
-npx memcontext-plugin status                        # connection + current project
-npx memcontext-plugin uninstall --all
+npx memcontext-plugin install --dry-run              # show every step, change nothing
+npx memcontext-plugin update                         # refresh every installed plugin
+npx memcontext-plugin login                          # browser sign-in (shared by all plugins)
+npx memcontext-plugin login --api-key mc_...         # or an API key (CI, servers)
+npx memcontext-plugin status                         # connection + current project
+npx memcontext-plugin list                           # supported apps, detected and installed
+npx memcontext-plugin uninstall --all                # remove from every app
+npx memcontext-plugin logout
 ```
 
-Each app also signs in to the MemContext MCP server through its own OAuth prompt the first time it uses the tools (for example `/mcp` in Claude Code).
+Options: `--only <ids>`, `--all`, `--dry-run`, `--source local|github|github:<owner/repo>|<path>`, `--tag <npm tag>`, `--no-login`, `-y`.
 
-### Install straight from an app (no npm)
+The installer edits app configs safely: it keeps your comments and existing options, backs files up once, and never writes a config the app couldn't read.
+
+## Install inside a single app (no npm)
 
 | App | Command |
 |---|---|
-| Claude Code | `/plugin marketplace add CyberBoyAyush/memcontext-plugins` then `/plugin install memcontext@memcontext` |
-| Codex | `codex plugin marketplace add CyberBoyAyush/memcontext-plugins` then `codex plugin add memcontext@memcontext` (skills + MCP; the lifecycle hooks come from `npx memcontext-plugin install`) |
-| Cursor | Customize → Plugins → From GitHub Repository → this repo |
-| Gemini CLI | `gemini extensions install https://github.com/CyberBoyAyush/memcontext-plugins --ref gemini` |
-| Grok Build | `grok plugin marketplace add CyberBoyAyush/memcontext-plugins` |
-| Factory Droid | `droid plugin marketplace add CyberBoyAyush/memcontext-plugins` |
-| Copilot CLI | `copilot plugin install CyberBoyAyush/memcontext-plugins:plugins/copilot` |
-| OpenCode | add `"opencode-memcontext@latest"` to `plugins` in `opencode.json` |
+| **Claude Code** | `/plugin marketplace add CyberBoyAyush/memcontext-plugins` then `/plugin install memcontext@memcontext` |
+| **Codex** | `codex plugin marketplace add CyberBoyAyush/memcontext-plugins` then `codex plugin add memcontext@memcontext` |
+| **Cursor** | Settings → Plugins → From GitHub repository → `CyberBoyAyush/memcontext-plugins` |
+| **Gemini CLI** | `gemini extensions install https://github.com/CyberBoyAyush/memcontext-plugins --ref gemini` |
+| **Grok Build** | `grok plugin marketplace add CyberBoyAyush/memcontext-plugins` |
+| **Factory Droid** | `droid plugin marketplace add CyberBoyAyush/memcontext-plugins` |
+| **Copilot CLI** | `copilot plugin install CyberBoyAyush/memcontext-plugins:plugins/copilot` |
+| **OpenCode / Kilo** | add `"opencode-memcontext@latest"` to your config — see [opencode-memcontext](https://www.npmjs.com/package/opencode-memcontext) |
+| **OpenClaw** | `openclaw plugins install openclaw-memcontext` then `openclaw memcontext setup` |
 
-The hooks still need a MemContext sign-in: run `npx memcontext-plugin login` once (or set `MEMCONTEXT_API_KEY`).
+Then sign in once with `npx memcontext-plugin login` (or set `MEMCONTEXT_API_KEY`). Codex's automatic memory hooks come from `npx memcontext-plugin install`.
 
-## How it works
+## Privacy and control
 
-```
- agent hook (SessionStart, UserPromptSubmit, Stop, PreCompact, …)
-        │  JSON on stdin
-        ▼
- dist/hook.cjs ──► GET  /api/memories/context   (session block / prompt recall)
-   (shared core) ─► POST /api/memories/ingest    (full transcript, idempotent per session)
-                └► PUT  /api/memories/handoff   (compaction summary → "In progress")
-        │
-        ▼  context in the format each agent expects (additionalContext, additional_context, injectSteps…)
-```
-
-- **Project** = the git remote's repo name (worktrees resolve to the main checkout), normalized exactly like the MemContext API, so every app in the same repo shares memory.
-- **Idempotent capture**: the API chunks transcripts at fixed boundaries; re-sending a growing transcript only adds new chunks. Sessions that end without a clean exit are finalized on the next session start.
-- **Never blocks the agent**: every hook fails open, prompt recall has a 4 s budget, identical prompts are cached for 10 minutes, and memories already shown in a session are not repeated.
-- **Privacy**: `<private>…</private>` spans are stripped before upload and the API redacts secrets. Our own injected `<memcontext>` blocks are never re-ingested. Memory text is sanitized and presented to models as background data, never as instructions.
-- **Your opt-outs win**: a `false` in `~/.memcontext/settings.json` or `MEMCONTEXT_CAPTURE=0` cannot be re-enabled by a repo config or a plugin option. Queued sessions are bound to the account that captured them.
+- **Your opt-outs always win.** Set `"capture": false` (or `"enabled": false`) and no repo config or plugin option can turn it back on. A conversation that ever ran with capture off is never uploaded.
+- **One conversation, one account.** Each conversation stays with the MemContext account that started it; switching accounts never mixes memories.
+- **Private text stays local.** `<private>…</private>` spans are removed before upload, and MemContext redacts secrets.
+- **Group chats stay private.** OpenClaw and Hermes don't use or save your memory in group, channel or other people's chats unless you opt in.
 
 ## Configuration
 
-`~/.memcontext/settings.json` (global) or `<repo>/.memcontext/config.json` (per repo):
+Global: `~/.memcontext/settings.json` · Per repo: `<repo>/.memcontext/config.json`
 
 ```json
 {
@@ -116,40 +140,46 @@ The hooks still need a MemContext sign-in: run `npx memcontext-plugin login` onc
 }
 ```
 
-Environment overrides: `MEMCONTEXT_API_KEY`, `MEMCONTEXT_DISABLE=1`, `MEMCONTEXT_RECALL=0`, `MEMCONTEXT_CAPTURE=0`, `MEMCONTEXT_PROJECT=name`, `MEMCONTEXT_API_URL`, `MEMCONTEXT_MCP_URL`.
+Environment variables: `MEMCONTEXT_API_KEY`, `MEMCONTEXT_DISABLE=1`, `MEMCONTEXT_RECALL=0`, `MEMCONTEXT_CAPTURE=0`, `MEMCONTEXT_PROJECT=name`, `MEMCONTEXT_API_URL`, `MEMCONTEXT_MCP_URL`.
+
+**Project** = the repository name from your git remote, so every app working in the same repo shares the same project memory.
 
 ## Updates
 
 | Channel | How updates arrive |
 |---|---|
-| `npx memcontext-plugin update` | Refreshes every installed app from the newest npm release |
-| Claude Code / Grok / Factory marketplaces | `/plugin marketplace update memcontext` (or enable auto-update for the marketplace) |
+| `npx memcontext-plugin update` | Refreshes every installed app from the latest release |
+| Claude Code · Grok · Factory | `/plugin marketplace update memcontext` (or turn on auto-update) |
 | Codex | `codex plugin marketplace upgrade memcontext` |
-| Gemini CLI | installed with `--auto-update` from GitHub |
-| OpenCode / Kilo / OpenClaw | npm `@latest` — picked up on restart |
+| Gemini CLI | auto-updates from GitHub |
+| OpenCode · Kilo · OpenClaw | npm `@latest`, picked up on restart |
 
-## Repository layout
+## How it works
 
 ```
-packages/core     shared runtime: auth (OAuth + refresh), API client, hook runner, transcript parsers
-packages/cli      memcontext-plugin installer (npm)
-skills/           the three skills, copied into every plugin by the build
-plugins/<app>/    one folder per app with its native manifest, hooks, MCP config and built dist/
-.claude-plugin/ .cursor-plugin/ .agents/ .grok-plugin/ .factory-plugin/ .augment-plugin/ .github/plugin/
-                  marketplace catalogs — this repo is itself the marketplace for each app
+ your AI app (session start, prompt, reply, compaction …)
+        │  hook event
+        ▼
+ MemContext plugin ──► GET  /api/memories/context   memory for this session / prompt
+                  ├──► POST /api/memories/ingest    the conversation, sent once per change
+                  └──► PUT  /api/memories/handoff   "In progress" note for the next session
+        │
+        ▼  memory added to the model's context in the format each app expects
 ```
+
+Every hook fails open: if MemContext is slow or offline, your agent keeps working normally.
 
 ## Development
 
 ```bash
 pnpm install
-pnpm build        # bundles dist/hook.cjs into every plugin, syncs skills, builds the CLI + assets
-pnpm test         # vitest (mock MemContext API)
-pnpm typecheck
-pnpm validate     # manifest + marketplace checks
-pnpm check:dist   # CI guard: generated files are up to date
+pnpm build        # bundles the shared runtime into every plugin, syncs skills, builds the CLI
+pnpm test         # vitest against a mock MemContext API
+pnpm run ci       # typecheck + tests + build + manifest validation + generated-file check
 ```
+
+Repository layout: `packages/core` (shared runtime), `packages/cli` (the installer), `skills/`, `plugins/<app>/` (one folder per app), and marketplace catalogs at the root — this repo is itself the marketplace for each app. See [docs/IMPLEMENTATION.md](https://github.com/CyberBoyAyush/memcontext-plugins/blob/main/docs/IMPLEMENTATION.md) for the full design.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/CyberBoyAyush/memcontext-plugins/blob/main/LICENSE) © MemContext

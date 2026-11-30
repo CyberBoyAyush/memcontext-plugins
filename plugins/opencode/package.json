@@ -1,6 +1,6 @@
 {
   "name": "opencode-memcontext",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MemContext long-term memory for OpenCode and Kilo Code: recalls relevant memory every turn, captures conversations, and adds the MemContext MCP server and skills.",
   "license": "MIT",
   "type": "module",
