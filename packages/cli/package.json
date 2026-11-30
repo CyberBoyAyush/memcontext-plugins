@@ -1,6 +1,6 @@
 {
   "name": "memcontext-plugin",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Install MemContext long-term memory into every AI coding agent: Claude Code, Codex, Cursor, Gemini CLI, Antigravity, OpenCode, Grok, Copilot, Factory, Kiro, Zed and more.",
   "license": "MIT",
   "type": "module",
