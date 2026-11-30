@@ -7,15 +7,13 @@ on:
 
 jobs:
   test:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    # Fresh InstaBox machine per job (Ubuntu 24.04, GitHub runner image tools).
+    runs-on: instabox-medium
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      # pnpm version comes from package.json "packageManager".
       - uses: pnpm/action-setup@v4
-        with:
-          version: 9
       - uses: actions/setup-node@v4
         with:
           node-version: 22
