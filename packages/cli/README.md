@@ -39,8 +39,9 @@ npx memcontext-plugin install
 That's it. The installer:
 
 1. finds every AI app on your machine,
-2. installs the right MemContext plugin into each one,
-3. signs you in once in the browser — every plugin shares that sign-in.
+2. lets you pick which ones to set up (all are selected — use ↑/↓ and space to change, enter to install),
+3. installs the right MemContext plugin into each one you picked,
+4. signs you in once in the browser — every plugin shares that sign-in.
 
 Restart your AI apps and start a new chat. Check everything with:
 
@@ -85,7 +86,7 @@ Run `npx memcontext-plugin list` to see which of these are on your machine and w
 ## Installer commands
 
 ```bash
-npx memcontext-plugin install                        # detect apps, install everywhere, sign in
+npx memcontext-plugin install                        # detect apps, pick which ones, install, sign in
 npx memcontext-plugin install --only claude-code,cursor
 npx memcontext-plugin install --dry-run              # show every step, change nothing
 npx memcontext-plugin update                         # refresh every installed plugin

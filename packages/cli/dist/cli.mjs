@@ -7,6 +7,67 @@ import { dirname as dirname5, join as join6 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
 
+// packages/cli/src/select.ts
+import { emitKeypressEvents } from "node:readline";
+var ESC = "\x1B[";
+function selectMany(title, choices, paint) {
+  const input = process.stdin;
+  const out = process.stdout;
+  const picked = new Set(choices.map((c2) => c2.id));
+  let cursor = 0;
+  let drawn = 0;
+  const width = Math.max(...choices.map((c2) => c2.label.length)) + 2;
+  const render = () => {
+    if (drawn) out.write(`${ESC}${drawn}A`);
+    const lines = [
+      `${title} ${paint.dim(`(${picked.size}/${choices.length} selected)`)}`,
+      paint.dim("  \u2191/\u2193 move \xB7 space select \xB7 a all/none \xB7 enter install \xB7 esc cancel"),
+      "",
+      ...choices.map((c2, i) => {
+        const here = i === cursor;
+        const box = picked.has(c2.id) ? paint.green("\u25C9") : paint.dim("\u25EF");
+        const name = here ? paint.accent(c2.label.padEnd(width)) : c2.label.padEnd(width);
+        return `${here ? paint.accent("\u203A") : " "} ${box} ${name} ${paint.dim(c2.hint)}`;
+      })
+    ];
+    for (const l of lines) out.write(`${ESC}2K${l}
+`);
+    drawn = lines.length;
+  };
+  return new Promise((resolve2) => {
+    emitKeypressEvents(input);
+    const wasRaw = input.isRaw;
+    input.setRawMode(true);
+    input.resume();
+    out.write(`${ESC}?25l`);
+    const finish = (result) => {
+      input.off("keypress", onKey);
+      input.setRawMode(wasRaw);
+      input.pause();
+      out.write(`${ESC}?25h`);
+      resolve2(result);
+    };
+    const onKey = (_s, key) => {
+      const name = key?.name;
+      if (key?.ctrl && name === "c" || name === "escape" || name === "q") return finish(null);
+      if (name === "return" || name === "enter") return finish(choices.filter((c2) => picked.has(c2.id)).map((c2) => c2.id));
+      if (name === "up" || name === "k") cursor = (cursor - 1 + choices.length) % choices.length;
+      else if (name === "down" || name === "j") cursor = (cursor + 1) % choices.length;
+      else if (name === "space") {
+        const id = choices[cursor]?.id;
+        if (id && picked.has(id)) picked.delete(id);
+        else if (id) picked.add(id);
+      } else if (name === "a") {
+        if (picked.size === choices.length) picked.clear();
+        else for (const c2 of choices) picked.add(c2.id);
+      }
+      render();
+    };
+    input.on("keypress", onKey);
+    render();
+  });
+}
+
 // packages/core/src/config.ts
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -3821,16 +3882,37 @@ async function login(flags) {
   console.log(c.green("\u2713 Connected. All MemContext plugins on this machine share this sign-in."));
 }
 async function install(flags, mode) {
-  const { targets, detected } = pickTargets(flags);
+  const picked = pickTargets(flags);
+  const { detected } = picked;
+  let { targets } = picked;
   console.log(`${c.accent("\u25C6")} ${c.bold(`MemContext plugin v${VERSION}`)} ${c.dim(mode === "update" ? "update" : "installer")}
 `);
   if (!targets.length) {
     console.log("No supported AI apps detected. Use --only <id> to force one (see: memcontext-plugin list).");
     return 1;
   }
-  for (const t of targets) console.log(`  ${detected.has(t.id) ? c.green("\u25CF") : c.yellow("\u25CB")} ${t.label.padEnd(26)} ${c.dim(detected.get(t.id) ?? (t.kind === "manual" ? "manual steps" : "forced"))}`);
-  console.log();
-  if (!flags.yes && !flags.dryRun && !flags.only && !await confirm(`Install MemContext into ${targets.length} app(s)?`)) return 1;
+  const hint = (t) => detected.get(t.id) ?? (t.kind === "manual" ? "manual steps" : "forced");
+  if (!flags.yes && !flags.dryRun && !flags.only && process.stdin.isTTY && process.stdout.isTTY && mode === "install") {
+    const chosen = await selectMany(
+      c.bold(`Install MemContext into which apps?`),
+      targets.map((t) => ({ id: t.id, label: t.label, hint: hint(t) })),
+      { accent: c.accent, dim: c.dim, green: c.green }
+    );
+    if (!chosen) {
+      console.log(c.dim("\nCancelled. Nothing was changed."));
+      return 1;
+    }
+    if (!chosen.length) {
+      console.log(c.dim("\nNo apps selected. Nothing was changed."));
+      return 1;
+    }
+    targets = targets.filter((t) => chosen.includes(t.id));
+    console.log();
+  } else {
+    for (const t of targets) console.log(`  ${detected.has(t.id) ? c.green("\u25CF") : c.yellow("\u25CB")} ${t.label.padEnd(26)} ${c.dim(hint(t))}`);
+    console.log();
+    if (!flags.yes && !flags.dryRun && !flags.only && !await confirm(`Install MemContext into ${targets.length} app(s)?`)) return 1;
+  }
   const ctx = { dryRun: flags.dryRun, npmTag: flags.tag ?? "latest", ...resolveSource(flags, flags.dryRun) };
   let failed = 0;
   const notes = [];
@@ -3921,7 +4003,7 @@ async function hook(flags) {
 var HELP = `${c.bold("memcontext-plugin")} \u2014 MemContext memory for every AI coding agent
 
 ${c.bold("Usage")}
-  npx memcontext-plugin install            Detect your AI apps and install MemContext into all of them
+  npx memcontext-plugin install            Detect your AI apps, pick which ones, install MemContext
   npx memcontext-plugin install --only claude-code,cursor
   npx memcontext-plugin update             Re-install the latest plugin files everywhere
   npx memcontext-plugin login              Sign in (browser OAuth) \u2014 shared by every plugin

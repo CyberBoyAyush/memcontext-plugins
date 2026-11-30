@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
+import { selectMany } from "./select.js";
 import {
   clearCredentials,
   formatStatus,
@@ -183,15 +184,37 @@ async function login(flags: Flags): Promise<void> {
 }
 
 async function install(flags: Flags, mode: "install" | "update"): Promise<number> {
-  const { targets, detected } = pickTargets(flags);
+  const picked = pickTargets(flags);
+  const { detected } = picked;
+  let { targets } = picked;
   console.log(`${c.accent("◆")} ${c.bold(`MemContext plugin v${VERSION}`)} ${c.dim(mode === "update" ? "update" : "installer")}\n`);
   if (!targets.length) {
     console.log("No supported AI apps detected. Use --only <id> to force one (see: memcontext-plugin list).");
     return 1;
   }
-  for (const t of targets) console.log(`  ${detected.has(t.id) ? c.green("●") : c.yellow("○")} ${t.label.padEnd(26)} ${c.dim(detected.get(t.id) ?? (t.kind === "manual" ? "manual steps" : "forced"))}`);
-  console.log();
-  if (!flags.yes && !flags.dryRun && !flags.only && !(await confirm(`Install MemContext into ${targets.length} app(s)?`))) return 1;
+  const hint = (t: Target) => detected.get(t.id) ?? (t.kind === "manual" ? "manual steps" : "forced");
+  // Interactive terminal: pick which apps to install into (all selected to start). Otherwise: the full list.
+  if (!flags.yes && !flags.dryRun && !flags.only && process.stdin.isTTY && process.stdout.isTTY && mode === "install") {
+    const chosen = await selectMany(
+      c.bold(`Install MemContext into which apps?`),
+      targets.map((t) => ({ id: t.id, label: t.label, hint: hint(t) })),
+      { accent: c.accent, dim: c.dim, green: c.green },
+    );
+    if (!chosen) {
+      console.log(c.dim("\nCancelled. Nothing was changed."));
+      return 1;
+    }
+    if (!chosen.length) {
+      console.log(c.dim("\nNo apps selected. Nothing was changed."));
+      return 1;
+    }
+    targets = targets.filter((t) => chosen.includes(t.id));
+    console.log();
+  } else {
+    for (const t of targets) console.log(`  ${detected.has(t.id) ? c.green("●") : c.yellow("○")} ${t.label.padEnd(26)} ${c.dim(hint(t))}`);
+    console.log();
+    if (!flags.yes && !flags.dryRun && !flags.only && !(await confirm(`Install MemContext into ${targets.length} app(s)?`))) return 1;
+  }
 
   const ctx: InstallContext = { dryRun: flags.dryRun, npmTag: flags.tag ?? "latest", ...resolveSource(flags, flags.dryRun) };
   let failed = 0;
@@ -286,7 +309,7 @@ async function hook(flags: Flags): Promise<number> {
 const HELP = `${c.bold("memcontext-plugin")} — MemContext memory for every AI coding agent
 
 ${c.bold("Usage")}
-  npx memcontext-plugin install            Detect your AI apps and install MemContext into all of them
+  npx memcontext-plugin install            Detect your AI apps, pick which ones, install MemContext
   npx memcontext-plugin install --only claude-code,cursor
   npx memcontext-plugin update             Re-install the latest plugin files everywhere
   npx memcontext-plugin login              Sign in (browser OAuth) — shared by every plugin
