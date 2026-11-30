@@ -107,7 +107,7 @@ function tryLock(file, staleMs = 3e4) {
 }
 
 // packages/core/src/config.ts
-var VERSION = "0.1.1";
+var VERSION = "0.1.2";
 var DEFAULT_API_URL = "https://api.memcontext.in";
 var DEFAULT_MCP_URL = "https://mcp.memcontext.in/mcp";
 var MCP_SCOPE = "mcp:memories";
