@@ -59,7 +59,7 @@ export const DEFAULT_SETTINGS: Settings = {
   recallOnPrompt: true,
   capture: true,
   startTokens: 900,
-  promptTokens: 450,
+  promptTokens: 300,
   minPromptChars: 12,
   recallTimeoutMs: 4000,
   project: "",

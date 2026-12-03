@@ -1,6 +1,7 @@
 import { apiUrl, VERSION } from "./config.js";
 import { createHash } from "node:crypto";
 import { accountFingerprint, getAuthHeader } from "./auth.js";
+import { focusQuery } from "./transcript.js";
 
 export interface TranscriptMessage {
   role: "user" | "assistant";
@@ -25,6 +26,8 @@ export interface ContextResponse {
   handoff?: { id: string; content: string } | null;
   preferences?: ContextMemory[];
   memories?: ContextMemory[];
+  /** Ids actually rendered into `text` (newer servers). */
+  included?: string[];
 }
 
 export interface IngestResponse {
@@ -115,9 +118,11 @@ export class MemContextClient {
     return (await res.json()) as T;
   }
 
-  context(params: { query?: string; project?: string; maxTokens?: number; timeoutMs?: number; expectAccount?: string | null }): Promise<ContextResponse> {
+  context(params: { query?: string; project?: string; maxTokens?: number; exclude?: readonly string[]; timeoutMs?: number; expectAccount?: string | null }): Promise<ContextResponse> {
+    // Newest ids last; 60 keeps the URL small (the server accepts up to 100).
+    const exclude = params.query !== undefined && params.exclude?.length ? params.exclude.slice(-60).join(",") : undefined;
     return this.request<ContextResponse>("GET", "/api/memories/context", {
-      query: { query: params.query?.slice(0, 1000), project: params.project, maxTokens: params.maxTokens },
+      query: { query: params.query === undefined ? undefined : focusQuery(params.query), project: params.project, maxTokens: params.maxTokens, exclude },
       timeoutMs: params.timeoutMs,
       expectAccount: params.expectAccount,
     });
@@ -146,9 +151,13 @@ export class MemContextClient {
     return this.request("GET", "/api/memories/search", { query: { query: params.query, project: params.project, limit: params.limit ?? 5 }, expectAccount: params.expectAccount });
   }
 
-  save(params: { content: string; category?: string; project?: string; expectAccount?: string | null }): Promise<{ id?: string; status?: string }> {
-    const { expectAccount, ...body } = params;
-    return this.request("POST", "/api/memories", { body: { ...body, source: "api", client: this.options.client }, expectAccount });
+  /**
+   * `agent: true` for a save the AI decided on by itself (a memory tool): the server keeps it only when it is
+   * durable knowledge, like MCP save_memory. Saves the user asked for directly (e.g. /remember) omit it.
+   */
+  save(params: { content: string; category?: string; project?: string; agent?: boolean; expectAccount?: string | null }): Promise<{ id?: string; status?: string; message?: string }> {
+    const { expectAccount, agent, ...body } = params;
+    return this.request("POST", "/api/memories", { body: { ...body, source: agent ? "mcp" : "api", client: this.options.client }, expectAccount });
   }
 
   list(params: { project?: string; limit?: number } = {}): Promise<{ memories: ContextMemory[] }> {

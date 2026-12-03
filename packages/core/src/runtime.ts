@@ -2,9 +2,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { loadSettings, type Settings } from "./config.js";
 import { AccountChangedError, MemContextClient, NotAuthenticatedError, type TranscriptMessage } from "./api.js";
 import { detectProject } from "./project.js";
-import { MAX_MESSAGE_CHARS, stripInjected } from "./transcript.js";
+import { isFillerPrompt, MAX_MESSAGE_CHARS, stripInjected } from "./transcript.js";
 import { memoryIds, renderRecall, sanitizeBlock, sessionGuide } from "./render.js";
 import { ingestSegments } from "./ingest.js";
+import { isAutomatedTranscript, isHelperPrompt } from "./automated.js";
 import { claimOwner, dropPendingFinal, dropSeen, isDenied, loadAdmitted, loadChecked, saveAdmitted, saveChecked, seenWhere, listPendingFinals, pendingGeneration, loadSession, markDenied, markSeen, savePendingFinal, updatePendingFinal } from "./session.js";
 
 /** Strip our injected blocks and clip deterministically (the API refuses oversized messages, which would stall a segment forever). */
@@ -83,8 +84,8 @@ export interface RuntimeOptions {
   settings?: Partial<Settings>;
   /** Custom API client (e.g. one built from plugin config). */
   api?: MemContextClient;
-  /** Extra line(s) appended inside the session guide. */
-  guideSuffix?: string;
+  /** Extra line(s) appended inside the session guide (a function is read each time the guide is built). */
+  guideSuffix?: string | (() => string | undefined);
   /** Budget for the session-start fetch. */
   startTimeoutMs?: number;
   log?: (message: string) => void;
@@ -95,6 +96,14 @@ export interface RuntimeOptions {
   strictTurns?: boolean;
   /** Record namespace for ownership/consent (defaults to `client`); keeps sessions bound when a label option changes. */
   storeAs?: string;
+  /**
+   * Whether a session may be captured at all (e.g. not a sub-agent): true / false, or undefined when it can't be
+   * told right now. Checked before replaying a saved final; a final is replayed only when the session is
+   * confirmed eligible now, or was confirmed when saved (see markEligible) and isn't confirmed ineligible now.
+   */
+  eligibility?: (sessionId: string) => Promise<boolean | undefined>;
+  /** Sub-agent sessions may be captured (plugin option); a saved sub-agent final replays only while this holds. */
+  subagents?: boolean;
 }
 
 interface LiveSession {
@@ -131,6 +140,8 @@ interface LiveSession {
   freshHere: boolean;
   /** No owner record existed when this process first saw the session: its first capture must be a fresh conversation. */
   unverified: boolean;
+  /** Another app's one-shot generator session (see isHelperPrompt): no memory, never captured. */
+  automated?: boolean;
 }
 
 const race = <T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> =>
@@ -166,6 +177,9 @@ export class MemoryRuntime {
   private readonly owners = new Map<string, string | null>();
   private readonly options: RuntimeOptions;
   private hinted = false;
+  /** Sessions the host plugin confirmed as eligible for capture (see RuntimeOptions.eligibility). */
+  private readonly eligibleIds = new Set<string>();
+  private readonly subagentIds = new Set<string>();
   private pendingDone?: { account: string; at: number };
   private pendingRetry = false;
   private pendingTimer?: ReturnType<typeof setTimeout>;
@@ -546,6 +560,7 @@ export class MemoryRuntime {
     if (!this.verify(id, s, s.last)) return;
     if (this.options.strictTurns && !this.turnsAdmitted(id, s, s.last)) return;
     const messages = mergeBase(s.base, cleanMessages(s.last)); // never drop an earlier unsent final
+    if (isAutomatedTranscript(messages)) return;
     // Without a known workspace its opt-out couldn't be re-checked later, so nothing is saved.
     const workspace = this.workspace;
     const sig = createHash("sha256").update(JSON.stringify(messages.map((m) => [m.role, m.content]))).digest("hex");
@@ -561,6 +576,8 @@ export class MemoryRuntime {
       workspace,
       location: this.options.cwd,
       plugin: { enabled: extra.enabled, capture: extra.capture },
+      ...(!this.options.eligibility || this.eligibleIds.has(id) ? { eligible: true } : {}),
+      ...(this.subagentIds.has(id) ? { subagent: true } : {}),
       acked: s.acked,
       messages,
       savedAt: Date.now(),
@@ -604,7 +621,8 @@ export class MemoryRuntime {
 
   private async replayPending(account: string): Promise<void> {
     for (const p of listPendingFinals(this.ns)) {
-      if (Date.now() - p.savedAt > 7 * 86_400_000 || isDenied(p.client, p.sessionId)) {
+      // Expired, opted out, or another app's generator session (also catches finals saved by older versions).
+      if (Date.now() - p.savedAt > 7 * 86_400_000 || isDenied(p.client, p.sessionId) || isAutomatedTranscript(p.messages)) {
         dropPendingFinal(p.client, p.sessionId, p.generation);
         continue;
       }
@@ -621,6 +639,20 @@ export class MemoryRuntime {
       if (!allowedNow()) {
         dropPendingFinal(p.client, p.sessionId, p.generation);
         continue;
+      }
+      // A sub-agent final saved while sub-agents were allowed replays only while they still are.
+      if (p.subagent && !this.options.subagents) {
+        dropPendingFinal(p.client, p.sessionId, p.generation);
+        continue;
+      }
+      if (this.options.eligibility) {
+        const now = await this.options.eligibility(p.sessionId).catch(() => undefined);
+        if (now === false) {
+          dropPendingFinal(p.client, p.sessionId, p.generation);
+          continue;
+        }
+        // Unknown now (e.g. a deleted session) and never confirmed when saved: never sent; it expires.
+        if (now === undefined && !p.eligible) continue;
       }
       const slot = `${p.client}\u0000${p.sessionId}`;
       if (replaying.has(slot)) {
@@ -747,7 +779,9 @@ export class MemoryRuntime {
       // stay part of every upload until a final including them is acknowledged (a resumed, compacted view
       // must not replace them).
       const prior = listPendingFinals(this.ns).find((p) => p.sessionId === id && p.workspace === this.workspace && (p.location ?? p.workspace) === (this.options.cwd ?? this.workspace) && p.account === owner);
-      if (prior) {
+      // Same rules as replay: never restore a generator final, or a sub-agent final once sub-agents are off.
+      if (prior && (isAutomatedTranscript(prior.messages) || (prior.subagent && !this.options.subagents))) dropPendingFinal(this.ns, id, prior.generation);
+      else if (prior) {
         s.base = prior.messages;
         s.baseGeneration = prior.generation;
       }
@@ -765,8 +799,10 @@ export class MemoryRuntime {
 
   guide(): string {
     const base = sessionGuide(this.project);
-    if (!this.options.guideSuffix) return base;
-    return base.replace("</memcontext-guide>", `${this.options.guideSuffix}\n</memcontext-guide>`);
+    const raw = this.options.guideSuffix;
+    const suffix = typeof raw === "function" ? raw() : raw;
+    if (!suffix) return base;
+    return base.replace("</memcontext-guide>", `${suffix}\n</memcontext-guide>`);
   }
 
   /** Memory may be shown for this session only to the account that owns it, while signed in. */
@@ -789,12 +825,13 @@ export class MemoryRuntime {
   wantsRecall(prompt: string | undefined): prompt is string {
     if (!prompt) return false;
     const p = prompt.trim();
-    return p.length >= this.settings.minPromptChars && !/^[/!#]/.test(p);
+    return p.length >= this.settings.minPromptChars && !/^[/!#]/.test(p) && !isFillerPrompt(p);
   }
 
   /** Session-start block (memory + guide), fetched once per session and cached. Empty when unavailable. */
   sessionStart(id: string): Promise<string> {
     if (!this.settings.enabled || !this.settings.injectOnStart) return Promise.resolve("");
+    if (this.sessions.get(id)?.automated) return Promise.resolve("");
     // Signed out or switched account: never serve the cached block of the previous one.
     if (!this.activeFor(id)) return Promise.resolve(this.hintIfSignedOut());
     const s = this.session(id);
@@ -837,6 +874,20 @@ export class MemoryRuntime {
 
   /** Prompt-relevant memories not yet shown in this session. Empty on skip, timeout or error. */
   async recall(id: string, prompt: string | undefined, messageId?: string): Promise<string> {
+    this.notePrompt(id, prompt, messageId);
+    return this.fetchRecall(id, prompt);
+  }
+
+  /**
+   * Synchronous part of a prompt: admission (binding the session to the account signed in right now) and the
+   * opt-out check under the current policy. Call it at hook entry, before any await.
+   */
+  notePrompt(id: string, prompt: string | undefined, messageId?: string): void {
+    // Another app's one-shot generator (e.g. a T3 Code title), recognized by its first prompt: no memory is shown
+    // for that turn. Any later prompt means a person is talking. Uploads are decided from the whole transcript
+    // (isAutomatedTranscript), so nothing here is permanent.
+    const s = this.session(id);
+    s.automated = !s.prompts.size && !s.last.length && !s.sentCount && isHelperPrompt(prompt) ? true : undefined;
     this.retryPendingIfDue();
     // Prompt admission: distinct prompts this process watched being asked (host retries of one prompt count once).
     this.admit(id, prompt, messageId);
@@ -847,7 +898,12 @@ export class MemoryRuntime {
       this.blockedIds.add(id);
       denyInProcess(this.ns, id);
     }
+  }
+
+  /** Recall for a prompt already noted with notePrompt(); only for the session's own account. */
+  async fetchRecall(id: string, prompt: string | undefined): Promise<string> {
     if (!this.settings.enabled || !this.settings.recallOnPrompt || !this.wantsRecall(prompt)) return "";
+    if (this.sessions.get(id)?.automated) return "";
     if (!this.activeFor(id)) return "";
     const s = this.session(id);
     const now = Date.now();
@@ -856,13 +912,16 @@ export class MemoryRuntime {
     if (s.recent.has(key)) return "";
     try {
       const ctx = await race(
-        this.api.context({ query: stripInjected(prompt), project: this.project, maxTokens: this.settings.promptTokens, timeoutMs: this.settings.recallTimeoutMs, expectAccount: s.account }),
+        this.api.context({ query: stripInjected(prompt), project: this.project, maxTokens: this.settings.promptTokens, exclude: [...s.shown], timeoutMs: this.settings.recallTimeoutMs, expectAccount: s.account }),
         this.settings.recallTimeoutMs + 500,
         null,
       );
       if (!ctx || !this.activeFor(id)) return "";
+      // First turn: recall and session start run in parallel; let start record its ids so nothing shows twice.
+      if (s.start) await race(s.start, 1500, "");
+      if (!this.activeFor(id)) return ""; // signed out or switched while waiting
       s.recent.set(key, now);
-      const { text, ids } = renderRecall(ctx, s.shown);
+      const { text, ids } = renderRecall(ctx, s.shown, { maxTokens: this.settings.promptTokens, project: this.project });
       for (const i of ids) s.shown.add(i);
       return text;
     } catch {
@@ -894,6 +953,21 @@ export class MemoryRuntime {
   remember(id: string, messages: TranscriptMessage[]): void {
     const s = this.session(id);
     if (messages.length >= s.last.length) s.last = messages;
+  }
+
+  /** The host plugin confirmed this session may be captured (recorded in its saved finals, with its kind). */
+  markEligible(id: string, subagent = false): void {
+    this.eligibleIds.add(id);
+    if (subagent) this.subagentIds.add(id);
+  }
+
+  /**
+   * Hook entry, before any await: a step or compaction that starts while capture is off joins this session's
+   * history for good, so the opt-out is recorded now (a setting change during a later await can't undo it).
+   */
+  notePolicy(id: string): void {
+    const policy = this.settings;
+    if (!policy.enabled || !policy.capture) this.deny(id);
   }
 
   /** Ingest the session's full transcript. Serialized per session; resolves when done. */
@@ -962,6 +1036,8 @@ export class MemoryRuntime {
     if (active.length >= s.last.length) s.last = active;
     const clean = mergeBase(s.base, active);
     if (!clean.length) return;
+    // A generator session (decided from everything that would be sent, including a restored earlier final).
+    if (isAutomatedTranscript(clean)) return;
     const sig = createHash("sha256").update(JSON.stringify(clean.map((m) => [m.role, m.content]))).digest("hex");
     if (!final && (clean.length < s.sentCount || sig === s.sentSig)) {
       // Nothing new, but an accepted snapshot not yet final still needs the idle finalizer.

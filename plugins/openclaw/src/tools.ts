@@ -109,17 +109,19 @@ export function registerTools(api: OpenClawPluginApi, s: Surface): void {
     { name: "memcontext_search" },
   );
 
-  api.registerTool<{ content: string; category?: MemoryCategory; project?: string }>(
+  api.registerTool<{ content: string; category?: MemoryCategory; project?: string; userRequested?: boolean }>(
     gate((pin) => ({
       name: "memcontext_store",
       label: "MemContext Store",
-      description: "Store a durable fact, preference, decision, or context item in MemContext (one atomic fact per call).",
+      description:
+        "Store a durable fact, preference, decision, or context item in MemContext (one atomic fact per call). Saves you decide on yourself are kept only if they are durable knowledge (otherwise 'skipped': do not retry); set userRequested when the user explicitly asked you to remember it.",
       parameters: {
         type: "object",
         properties: {
           content: { type: "string", description: "What should be remembered" },
           category: { type: "string", enum: CATEGORIES },
           project: { type: "string", description: "Optional MemContext project scope override" },
+          userRequested: { type: "boolean", description: "true only when the user explicitly asked to remember this" },
         },
         required: ["content"],
       },
@@ -131,7 +133,8 @@ export function registerTools(api: OpenClawPluginApi, s: Surface): void {
           const category = params.category && CATEGORIES.includes(params.category) ? params.category : inferCategory(params.content);
           const account = pin();
           if (account instanceof Error) return text(`MemContext store refused: ${account.message}.`, { error: account.message });
-          const result = await s.api.save({ content: params.content, category, project: params.project?.trim() || s.project(), expectAccount: account });
+          const result = await s.api.save({ content: params.content, category, project: params.project?.trim() || s.project(), agent: params.userRequested !== true, expectAccount: account });
+          if (result.status === "skipped") return text(result.message ?? "Not saved.", result);
           return text(`Saved memory (${result.status ?? "saved"}): ${params.content}`, result);
         } catch (error) {
           return text(`MemContext store failed: ${errorText(error)}`, { error: errorText(error) });

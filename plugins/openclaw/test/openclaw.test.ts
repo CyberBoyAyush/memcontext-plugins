@@ -131,8 +131,14 @@ describe("openclaw-memcontext", () => {
     expect((await f.commands.get("recall")?.handler({ args: "billing" }))?.text).toMatch(/owner only/);
     const saved = await f.commands.get("remember")?.handler({ args: "We decided to use Postgres for billing", senderIsOwner: true });
     expect(saved?.text).toMatch(/^Remembered/);
-    const post = api.calls.find((c) => c.method === "POST" && c.path === "/api/memories");
-    expect(post?.body).toMatchObject({ category: "decision", project: "demo", client: "openclaw" });
+    const posts = () => api.calls.filter((c) => c.method === "POST" && c.path === "/api/memories");
+    // The user's own /remember is never gated (source "api").
+    expect(posts()[0]?.body).toMatchObject({ category: "decision", project: "demo", client: "openclaw", source: "api" });
+    // The agent's own save goes through the quality gate (source "mcp"), unless the user asked for it.
+    await f.tools.get("memcontext_store")?.execute("t3", { content: "Billing uses Postgres with Drizzle" });
+    expect(posts()[1]?.body).toMatchObject({ source: "mcp" });
+    await f.tools.get("memcontext_store")?.execute("t4", { content: "Ayush's dog is named Bruno", userRequested: true });
+    expect(posts()[2]?.body).toMatchObject({ source: "api" });
   });
 
   it("tools act only as the conversation's MemContext owner", async () => {
