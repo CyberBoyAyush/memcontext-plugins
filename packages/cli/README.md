@@ -136,7 +136,7 @@ Global: `~/.memcontext/settings.json` · Per repo: `<repo>/.memcontext/config.js
   "recallOnPrompt": true,
   "capture": true,
   "startTokens": 900,
-  "promptTokens": 450,
+  "promptTokens": 300,
   "project": ""
 }
 ```
