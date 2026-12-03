@@ -1,5 +1,5 @@
 name: memcontext
-version: 0.1.0
+version: 0.1.1
 description: MemContext long-term memory for Hermes Agent. Injects the session's memory and prompt-relevant recall every turn, captures conversations, and bundles the MemContext skills. Memory is shared with Claude Code, Codex, Cursor, ChatGPT and your other AI apps.
 author: MemContext
 homepage: https://memcontext.in

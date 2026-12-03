@@ -158,6 +158,97 @@ describe("runHook", () => {
     expect(api.ingested[1]).toMatchObject({ final: true });
   });
 
+  it("never delivers recall or uploads another app's generator session (T3 Code title via Claude Code)", async () => {
+    const title = "Generate a title that will help the user recognize this T3 Code thread weeks later.\nReturn JSON with keys title and needsRefinement.\n\nUser message:\nFix the login bug";
+    const t = join(repo, "title.jsonl");
+    writeFileSync(t, [JSON.stringify({ type: "user", message: { role: "user", content: title } }), JSON.stringify({ type: "assistant", message: { role: "assistant", content: '{"title":"Login Bug Fix"}' } })].join("\n"));
+    // SessionStart fires before any prompt exists, so the start block can't be withheld (the user's own memory).
+    await runHook("claude-code", "session-start", { session_id: "t3", cwd: repo, source: "startup" });
+    const before = api.requests.length;
+    const res = await runHook("claude-code", "prompt", { session_id: "t3", cwd: repo, prompt: title });
+    expect(res.stdout).toBe("");
+    expect((await runHook("claude-code", "post-tool", { session_id: "t3", cwd: repo })).stdout).toBe("");
+    await runHook("claude-code", "stop", { session_id: "t3", cwd: repo, transcript_path: t });
+    await runHook("claude-code", "session-end", { session_id: "t3", cwd: repo, transcript_path: t });
+    expect(api.requests.slice(before)).toHaveLength(0);
+    expect(api.ingested).toHaveLength(0);
+  });
+
+  it("withholds a deferred start block from a generator turn (Augment post-tool delivery), and delivers it normally", async () => {
+    // Control: a normal Augment session gets its queued start block on the first post-tool hook.
+    await runHook("augment", "session-start", { conversation_id: "aug-ok", cwd: repo });
+    await runHook("augment", "prompt", { conversation_id: "aug-ok", cwd: repo, prompt: "How do we deploy this service?" });
+    expect((await runHook("augment", "post-tool", { conversation_id: "aug-ok", cwd: repo })).stdout).toContain("User prefers pnpm");
+    // Generator: the same queued block is never delivered.
+    await runHook("augment", "session-start", { conversation_id: "aug-t3", cwd: repo });
+    await runHook("augment", "prompt", { conversation_id: "aug-t3", cwd: repo, prompt: "You write concise git commit messages.\nRules: imperative mood." });
+    expect((await runHook("augment", "post-tool", { conversation_id: "aug-t3", cwd: repo })).stdout).toBe("");
+    await runHook("augment", "stop", { conversation_id: "aug-t3", cwd: repo, last_assistant_message: "Fix login redirect" });
+    expect(api.ingested.map((i) => i.sessionId)).not.toContain("aug-t3");
+  });
+
+  it("a stale hook can't take pending context after the session was marked automated", async () => {
+    const { loadSession, saveSession, setPending, takePending } = await import("../src/session.js");
+    await runHook("augment", "session-start", { conversation_id: "aug-race", cwd: repo });
+    const stale = loadSession("augment", "aug-race");
+    setPending(stale, "pendingRecall", "<memcontext-recall>x</memcontext-recall>", true, Date.now());
+    // The generator prompt marks the turn; then a stale hook (loaded before that) saves its older view.
+    await runHook("augment", "prompt", { conversation_id: "aug-race", cwd: repo, prompt: "You write concise git commit messages." });
+    saveSession(stale);
+    expect(loadSession("augment", "aug-race").helper).toBe(true);
+    expect(takePending(stale)).toBe("");
+  });
+
+  it("keeps real conversations: a one-shot JSON request, and a template pasted after the first prompt", async () => {
+    const oneShot = join(repo, "oneshot.jsonl");
+    writeFileSync(oneShot, [JSON.stringify({ type: "user", message: { role: "user", content: "Our billing moves to Dublin. Return JSON with keys region and date." } }), JSON.stringify({ type: "assistant", message: { role: "assistant", content: "{}" } })].join("\n"));
+    await runHook("claude-code", "session-start", { session_id: "one", cwd: repo, source: "startup" });
+    await runHook("claude-code", "prompt", { session_id: "one", cwd: repo, prompt: "Our billing moves to Dublin. Return JSON with keys region and date." });
+    await runHook("claude-code", "stop", { session_id: "one", cwd: repo, transcript_path: oneShot });
+    await runHook("grok", "session-start", { sessionId: "paste", cwd: repo });
+    await runHook("grok", "prompt", { sessionId: "paste", cwd: repo, prompt: "Why are T3 thread titles so short lately?" });
+    await runHook("grok", "prompt", { sessionId: "paste", cwd: repo, prompt: "Generate a title that will help the user recognize this T3 Code thread weeks later. <- this is the prompt" });
+    await runHook("grok", "stop", { sessionId: "paste", cwd: repo, last_assistant_message: "That template caps titles at 40 characters." });
+    expect(api.ingested.map((i) => i.sessionId)).toEqual(["one", "paste"]);
+  });
+
+  it("a Codex thread whose origin isn't known yet gets no recall and no handoff", async () => {
+    const unknown = join(repo, "rollout-unknown.jsonl");
+    writeFileSync(unknown, `${JSON.stringify({ type: "session_meta", payload: { source: { unknown: true } } })}\n`);
+    await runHook("codex", "session-start", { session_id: "cx-unk", cwd: repo, transcript_path: unknown, source: "startup" });
+    const before = api.requests.length;
+    expect((await runHook("codex", "prompt", { session_id: "cx-unk", cwd: repo, transcript_path: unknown, prompt: "How do we deploy the shop front?" })).stdout).toBe("");
+    await runHook("codex", "post-compact", { session_id: "cx-unk", cwd: repo, transcript_path: unknown, compact_summary: "In progress: deploying the shop front; next: run the migration and verify the health check endpoint." });
+    await runHook("codex", "stop", { session_id: "cx-unk", cwd: repo, transcript_path: unknown });
+    expect(api.requests.slice(before)).toHaveLength(0);
+  });
+
+  it("skips Codex sub-agent threads by their rollout header, and waits while a header is unreadable", async () => {
+    const rollout = join(repo, "rollout-sub.jsonl");
+    writeFileSync(rollout, [
+      JSON.stringify({ type: "session_meta", payload: { id: "x", source: { subagent: { thread_spawn: { parent_thread_id: "p" } } } } }),
+      JSON.stringify({ type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "Explore the auth module and report back" }] } }),
+    ].join("\n"));
+    await runHook("codex", "session-start", { session_id: "cx-sub", cwd: repo, transcript_path: rollout, source: "startup" });
+    const res = await runHook("codex", "prompt", { session_id: "cx-sub", cwd: repo, transcript_path: rollout, prompt: "Explore the auth module and report back" });
+    expect(res.stdout).toBe("");
+    await runHook("codex", "stop", { session_id: "cx-sub", cwd: repo, transcript_path: rollout });
+    expect(api.ingested).toHaveLength(0);
+    // Header not written yet at the first stop: nothing sent; once it shows a user thread, it uploads.
+    const late = join(repo, "rollout-late.jsonl");
+    writeFileSync(late, "");
+    await runHook("codex", "session-start", { session_id: "cx-late", cwd: repo, transcript_path: late, source: "startup" });
+    await runHook("codex", "stop", { session_id: "cx-late", cwd: repo, transcript_path: late });
+    expect(api.ingested).toHaveLength(0);
+    const big = "x".repeat(200_000); // header lines carry base instructions and can be large
+    writeFileSync(late, [
+      JSON.stringify({ type: "session_meta", payload: { id: "y", source: "cli", instructions: big } }),
+      JSON.stringify({ type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "We deploy with Fly.io" }] } }),
+    ].join("\n"));
+    await runHook("codex", "stop", { session_id: "cx-late", cwd: repo, transcript_path: late });
+    expect(api.ingested.map((i) => i.sessionId)).toEqual(["cx-late"]);
+  });
+
   it("appends the final reply when the transcript lags behind", async () => {
     const t = join(repo, "lag.jsonl");
     writeFileSync(t, JSON.stringify({ type: "user", message: { role: "user", content: "Set up CI please" } }));
@@ -269,5 +360,29 @@ describe("runHook", () => {
     const { recoverStaleSessions } = await import("../src/hook.js");
     expect(await recoverStaleSessions("new")).toBe(1);
     expect(api.ingested).toEqual([expect.objectContaining({ sessionId: "old", final: true })]);
+  });
+
+  it("Codex threads with an unknown origin never starve recovery of other sessions", async () => {
+    for (let i = 0; i < 6; i++) {
+      const r = join(repo, `unk-${i}.jsonl`);
+      writeFileSync(r, `${JSON.stringify({ type: "session_meta", payload: { source: "unknown" } })}\n`);
+      await runHook("codex", "session-start", { session_id: `unk-${i}`, cwd: repo, transcript_path: r, source: "startup" });
+    }
+    const t = join(repo, "stale-ok.jsonl");
+    writeFileSync(t, JSON.stringify({ role: "user", content: "the real session that must be recovered" }));
+    await runHook("claude-code", "session-start", { session_id: "ok", cwd: repo });
+    await runHook("claude-code", "stop", { session_id: "ok", cwd: repo, transcript_path: t });
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const dir = join(process.env.MEMCONTEXT_HOME ?? "", "sessions");
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(".json"))) {
+      const st = JSON.parse(readFileSync(join(dir, f), "utf8")) as { lastSeen: number; sessionId: string };
+      // Recovery picks the newest stale sessions first: the unknown Codex threads are newer.
+      st.lastSeen = Date.now() - (st.sessionId === "ok" ? 5 : 2) * 60 * 60_000;
+      writeFileSync(join(dir, f), JSON.stringify(st));
+    }
+    api.ingested = [];
+    const { recoverStaleSessions } = await import("../src/hook.js");
+    await recoverStaleSessions("new");
+    expect(api.ingested.map((i) => i.sessionId)).toEqual(["ok"]);
   });
 });

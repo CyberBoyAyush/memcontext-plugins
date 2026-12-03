@@ -1,6 +1,6 @@
 {
   "name": "openclaw-memcontext",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "type": "module",
   "description": "OpenClaw memory plugin backed by MemContext: session memory and per-prompt recall, automatic capture, compaction handoffs, and memory tools.",
   "license": "MIT",

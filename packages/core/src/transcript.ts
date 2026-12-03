@@ -120,6 +120,69 @@ export function stripInjected(text: string): string {
     .trim();
 }
 
+const MAX_QUERY_CHARS = 1000;
+// Bounds the work done on huge pastes before any cleanup (head and tail are kept).
+const MAX_FOCUS_INPUT = 20_000;
+const FENCE = /^\s*```/;
+const STACK_FRAME_START = /^\s*at\s/;
+const STACK_FRAME_END = /:\d+(?::\d+)?\)?\s*$/;
+const ATTACHMENT_LINE = /^\s*Attached (?:file|image):/i;
+
+/**
+ * Turns a raw prompt into a search query: drops our injected blocks, attachment notices, pasted stack frames and
+ * code (keeping each closed block's first line, usually the error), then keeps the start and the end (where the
+ * actual question usually is) when it is still longer than the API's 1,000 characters. Linear-time: one pass
+ * over lines with anchored checks.
+ */
+export function focusQuery(prompt: string): string {
+  const raw = prompt.length > MAX_FOCUS_INPUT ? `${prompt.slice(0, MAX_FOCUS_INPUT / 2)}\n${prompt.slice(-MAX_FOCUS_INPUT / 2)}` : prompt;
+  const lines = stripInjected(raw).replace(/\[Attached (?:image|file)[^\]\n]*\]/gi, " ").split("\n");
+  const kept: string[] = [];
+  let fence: string[] | null = null;
+  for (const line of lines) {
+    if (FENCE.test(line)) {
+      if (fence) {
+        if (fence[0]) kept.push(fence[0]);
+        fence = null;
+      } else fence = [];
+      continue;
+    }
+    if (fence) {
+      if (fence.length === 0) fence.push(line.trim());
+      else fence.push(line);
+      continue;
+    }
+    if (ATTACHMENT_LINE.test(line) || (STACK_FRAME_START.test(line) && STACK_FRAME_END.test(line))) continue;
+    kept.push(line);
+  }
+  // An unclosed fence is probably not code: keep its lines (minus stack frames).
+  if (fence) kept.push(...fence.filter((line) => !(STACK_FRAME_START.test(line) && STACK_FRAME_END.test(line))));
+  const text = kept
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n");
+  if (text.length <= MAX_QUERY_CHARS) return text;
+  // Too long: keep the start and the end, plus any questions or numbered/bulleted asks from the middle.
+  const head = text.slice(0, 450).trim();
+  const tail = text.slice(-300).trim();
+  const asks = text
+    .slice(450, -300)
+    .split("\n")
+    .filter((line) => /\?\s*$/.test(line) || /^(?:\d+[.)]|[-*•])\s+\S/.test(line))
+    .join(" ")
+    .slice(0, MAX_QUERY_CHARS - head.length - tail.length - 8)
+    .trim();
+  return [head, asks, tail].filter(Boolean).join(" … ").slice(0, MAX_QUERY_CHARS);
+}
+
+const FILLER_WORDS =
+  /^(?:(?:ok(?:ay)?|k|yes|yep|yeah|yup|sure|no|nope|continue|go(?: ahead| on)?|proceed|do it|do that|ship it|thanks?|thank you|ty|lgtm|looks good|sounds good|perfect|great|nice|cool|next|please|pls|now|again|retry|try again|haan|ha|theek hai|thik hai|chalo|kar do|karo)[\s,.!?]*)+$/i;
+
+/** Acknowledgements like "ok", "yes do it", "continue please": nothing to search for, so recall is skipped. */
+export function isFillerPrompt(prompt: string): boolean {
+  return FILLER_WORDS.test(prompt.trim());
+}
+
 /** Chat messages from in-memory records of any supported shape (plugin APIs hand these over directly). */
 export function messagesFromRecords(records: readonly unknown[]): TranscriptMessage[] {
   const out: TranscriptMessage[] = [];

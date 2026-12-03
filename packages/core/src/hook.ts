@@ -13,12 +13,13 @@ import { createHash } from "node:crypto";
 import { loadSettings, paths, type Settings } from "./config.js";
 import { AccountChangedError, MemContextClient, NotAuthenticatedError, type TranscriptMessage } from "./api.js";
 import { detectProject, normalizeProject } from "./project.js";
-import { readTranscript, stripInjected } from "./transcript.js";
+import { isFillerPrompt, readTranscript, stripInjected } from "./transcript.js";
 import { appendLog, claimOwner, endTurn, revokeSession, isDenied, markDenied, loadSession, pruneSessions, readLog, saveSession, setPending, staleSessions, takePending, type SessionState } from "./session.js";
 import { ingestSegments } from "./ingest.js";
 import { accountFingerprint } from "./auth.js";
 import { detectHarnessFromEnv, isHarness, normalizeEvent, PROFILES, type Harness, type HookEvent } from "./harness.js";
 import { memoryIds, renderRecall, sanitizeBlock, sessionGuide } from "./render.js";
+import { isAutomatedTranscript, isHelperPrompt, rolloutOrigin } from "./automated.js";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Obj = { [key: string]: Json };
@@ -113,7 +114,7 @@ function isSkippablePrompt(prompt: string, settings: Settings): boolean {
   const p = prompt.trim();
   if (p.length < settings.minPromptChars) return true;
   if (/^[/!#]/.test(p)) return true; // slash commands, shell escapes, memory shortcuts
-  return false;
+  return isFillerPrompt(p);
 }
 
 interface Ctx {
@@ -182,6 +183,16 @@ export async function runHook(harnessArg: string | undefined, eventArg: string |
     // A session that was finalized (idle recovery) but is active again must be captured again.
     if (session.finalized && event !== "session-end") session.finalized = false;
   }
+  // Another app's one-shot generator (a T3 Code title, a commit message…) or a Codex sub-agent thread: not the
+  // user's conversation. Nothing is delivered to it and it is never captured.
+  const origin = session ? classifyAutomated(harness, session, event, input) : "ok";
+  // Withheld: a sub-agent thread or a generator turn gets nothing; a Codex thread whose origin isn't known yet
+  // gets no recall, delayed context or handoff (its start block is the user's own memory; capture waits too).
+  if (session && (origin === "automated" || (origin === "unknown" && (event === "prompt" || event === "post-tool" || event === "post-compact")))) {
+    saveSession(session);
+    log(`${harness} ${event}: ${origin === "automated" ? "automated or sub-agent session" : "origin not known yet"}, skipped`);
+    return { stdout: harness === "cursor" && event === "prompt" ? JSON.stringify({ continue: true }) : harness === "antigravity" ? "{}" : "" };
+  }
   const ctx: Ctx = { startedAt: Date.now(), readAccount: session?.account ?? accountFingerprint(), harness, event, input, settings, project, client, session };
   // Memory is read only for the session's owner while that account is signed in (no cross-account recall).
   const current = accountFingerprint();
@@ -224,6 +235,27 @@ export async function runHook(harnessArg: string | undefined, eventArg: string |
   } finally {
     if (session) saveSession(session);
   }
+}
+
+/**
+ * Updates the session's automation state from this event. A known generator template counts only as the
+ * session's first prompt (and only for that turn: a later prompt means a person is talking). Codex threads are
+ * checked against their rollout header until it is known.
+ */
+function classifyAutomated(harness: Harness, session: SessionState, event: HookEvent, input: HookInput): "ok" | "automated" | "unknown" {
+  if (event === "prompt" && input.prompt) {
+    session.helper = !session.prompted && isHelperPrompt(input.prompt) ? true : undefined;
+    session.helperAt = Math.max(Date.now(), (session.helperAt ?? 0) + 1);
+    session.prompted = true;
+  }
+  if (harness === "codex" && !session.automated && session.origin !== "user") {
+    const path = input.transcriptPath ?? session.transcriptPath;
+    const origin = path ? rolloutOrigin(path) : "user";
+    if (origin === "subagent") session.automated = true;
+    else if (origin === "user" && path) session.origin = "user";
+    else if (origin === "unknown") return session.helper ? "automated" : "unknown";
+  }
+  return session.automated || session.helper ? "automated" : "ok";
 }
 
 async function dispatch(ctx: Ctx): Promise<string> {
@@ -281,10 +313,10 @@ async function recall(ctx: Ctx, prompt: string): Promise<string> {
   const { session, settings } = ctx;
   const key = createHash("sha1").update(prompt.trim().toLowerCase()).digest("hex").slice(0, 16);
   if (session?.recent?.[key]) return "";
-  const res = await ctx.client.context({ query: stripInjected(prompt), project: ctx.project, maxTokens: settings.promptTokens, timeoutMs: settings.recallTimeoutMs, expectAccount: ctx.readAccount });
+  const res = await ctx.client.context({ query: stripInjected(prompt), project: ctx.project, maxTokens: settings.promptTokens, exclude: session?.shown, timeoutMs: settings.recallTimeoutMs, expectAccount: ctx.readAccount });
   if (accountFingerprint() !== ctx.readAccount) return ""; // switched while in flight
   const shown = new Set(session?.shown ?? []);
-  const { text, ids } = renderRecall(res, shown);
+  const { text, ids } = renderRecall(res, shown, { maxTokens: settings.promptTokens, project: ctx.project });
   if (session) {
     session.shown.push(...ids);
     session.recent = { ...(session.recent ?? {}), [key]: Date.now() };
@@ -315,7 +347,7 @@ async function onPrompt(ctx: Ctx): Promise<string> {
 
 /** Cursor / Grok / Augment can only add context after a tool call: deliver what is pending, exactly once. */
 function onPostTool(ctx: Ctx): string {
-  if (!ctx.session || ctx.session.blocked) return "";
+  if (!ctx.session || ctx.session.blocked || ctx.session.automated || ctx.session.helper) return "";
   // Deliver only to the account that produced it (not after logout or a switch).
   const current = accountFingerprint();
   if (!current || current !== ctx.session.account) return "";
@@ -364,8 +396,25 @@ async function capture(ctx: Ctx, final: boolean, timeoutMs?: number): Promise<bo
   if (input.assistant) {
     appendLog(harness, session.sessionId, { role: "assistant", content: stripInjected(input.assistant).slice(0, 8000), at: new Date().toISOString() });
   }
+  if (session.automated) return true;
+  // A Codex thread whose rollout header can't be read yet may be a sub-agent: nothing is sent until it is known.
+  const rollout = input.transcriptPath ?? session.transcriptPath;
+  if (harness === "codex" && session.origin !== "user" && rollout) {
+    const origin = rolloutOrigin(rollout);
+    if (origin === "subagent") {
+      session.automated = true;
+      return true;
+    }
+    if (origin === "unknown") return false;
+    session.origin = "user";
+  }
   const messages = collectMessages(ctx);
   if (!messages.length) return true;
+  // A generator session another app started (decided from the whole transcript each time, never sticky).
+  if (isAutomatedTranscript(messages)) {
+    log(`${harness} capture: automated session, not uploaded`);
+    return true;
+  }
   if (!final && messages.length <= session.sentCount) return true;
   const deadline = timeoutMs ? Date.now() + timeoutMs : undefined;
   let progress;
@@ -398,7 +447,7 @@ function stillEligible(harness: string, sessionId: string, cwd: string | undefin
   if (!cwd || !isDirectory(cwd) || isDenied(harness, sessionId)) return false;
   const now = loadSession(harness, sessionId);
   const policy = loadSettings(detectProject(cwd).workspace ?? cwd);
-  return Boolean(now.observedFromStart) && !now.denied && !now.blocked && policy.enabled && policy.capture;
+  return Boolean(now.observedFromStart) && !now.denied && !now.blocked && !now.automated && policy.enabled && policy.capture;
 }
 
 async function onPostCompact(ctx: Ctx): Promise<void> {
@@ -408,7 +457,7 @@ async function onPostCompact(ctx: Ctx): Promise<void> {
     ctx.session.shown = [];
     ctx.session.shownResetAt = Date.now();
   }
-  if (!summary || summary.length < 80 || !ctx.settings.capture || !ctx.session || ctx.session.blocked || ctx.session.denied) return;
+  if (!summary || summary.length < 80 || !ctx.settings.capture || !ctx.session || ctx.session.blocked || ctx.session.denied || ctx.session.automated || ctx.session.helper) return;
   if (!ctx.session.observedFromStart || !stillEligible(ctx.harness, ctx.session.sessionId, ctx.input.cwd)) return;
   // A compaction summary is the best signal of "where we are"; keep it as the project's handoff.
   const line = summary.split("\n").find((l) => /^\W*in[\s-]?progress\s*:/i.test(l));
@@ -442,7 +491,9 @@ export async function recoverStaleSessions(currentSessionId: string | undefined,
   // Filter eligibility first so ineligible sessions can never starve eligible ones.
   const stale = staleSessions(STALE_MS)
     // Durable opt-out markers are checked before any transcript is read.
-    .filter((s) => s.sessionId !== currentSessionId && s.account === account && !s.blocked && !s.denied && !isDenied(s.harness, s.sessionId))
+    .filter((s) => s.sessionId !== currentSessionId && s.account === account && !s.blocked && !s.denied && !s.automated && !isDenied(s.harness, s.sessionId))
+    // A Codex thread whose origin still can't be told waits for a later pass without taking a slot from others.
+    .filter((s) => !(s.harness === "codex" && s.origin !== "user" && s.transcriptPath && rolloutOrigin(s.transcriptPath) === "unknown"))
     .slice(0, 5);
   for (const s of stale) {
     const remaining = deadline - Date.now();
@@ -456,8 +507,13 @@ export async function recoverStaleSessions(currentSessionId: string | undefined,
     try {
       const settings = loadSettings(detectProject(s.cwd).workspace ?? s.cwd);
       if (settings.enabled && settings.capture) {
+        // Automated generator or sub-agent sessions are never sent (also when only recovery sees them); a Codex
+        // thread whose header still can't be read waits for a later pass.
+        const origin = s.harness === "codex" && s.origin !== "user" && s.transcriptPath ? rolloutOrigin(s.transcriptPath) : "user";
+        if (origin === "unknown") continue; // changed since the filter above
         const picked = sessionMessages(s.harness, s.sessionId, s.transcriptPath);
-        const messages = picked.messages;
+        if (origin === "subagent") s.automated = true;
+        const messages = s.automated || isAutomatedTranscript(picked.messages) ? [] : picked.messages;
         if (s.source && s.source !== picked.source) {
           s.ackedSegments = 0;
           s.sentCount = 0;

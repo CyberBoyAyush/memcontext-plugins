@@ -42,6 +42,16 @@ export interface SessionState {
   observedFromStart?: boolean;
   /** Random per state incarnation: a hook holding an older incarnation (revoked, then recreated) can't write over the new one. */
   generation?: string;
+  /** A Codex sub-agent or internal thread: no memory is delivered and nothing is uploaded. */
+  automated?: boolean;
+  /** The current turn is another app's generator prompt (first prompt only): nothing is delivered for it. */
+  helper?: boolean;
+  /** When `helper` was last decided (by a prompt); a save carrying an older decision can't overwrite it. */
+  helperAt?: number;
+  /** A user prompt was already seen (generator templates only count as the first prompt). */
+  prompted?: boolean;
+  /** Codex: the rollout header confirmed a user thread (checked until known). */
+  origin?: "user";
 }
 
 const safe = (id: string) => createHash("sha256").update(id).digest("hex").slice(0, 32);
@@ -116,6 +126,17 @@ export function saveSession(state: SessionState): boolean {
       merged.blocked = Boolean(latest.blocked || state.blocked) || undefined;
       merged.denied = Boolean(latest.denied || state.denied) || undefined;
       merged.observedFromStart = Boolean(latest.observedFromStart || state.observedFromStart) || undefined;
+      merged.automated = Boolean(latest.automated || state.automated) || undefined;
+      // Decided only by prompts: the newer decision wins, so a stale hook's save can't set or clear it.
+      if ((state.helperAt ?? 0) > (latest.helperAt ?? 0)) {
+        merged.helper = state.helper;
+        merged.helperAt = state.helperAt;
+      } else {
+        merged.helper = latest.helper;
+        merged.helperAt = latest.helperAt;
+      }
+      merged.prompted = Boolean(latest.prompted || state.prompted) || undefined;
+      merged.origin = latest.origin ?? state.origin;
     } else {
       merged.pendingStart = undefined;
       merged.pendingRecall = undefined;
@@ -187,6 +208,8 @@ export function takePending(base: SessionState): string {
     const latest = readJson<SessionState>(stateFile(base.harness, base.sessionId));
     if (!latest) return "";
     if (!latest.account || !base.account || latest.account !== base.account) return "";
+    // Checked on the latest state, under the lock: another hook may have just marked the session.
+    if (latest.automated || latest.helper || latest.blocked) return "";
     const text = [latest.pendingStart, latest.pendingRecall].filter(Boolean).join("\n\n");
     if (!text) return "";
     latest.pendingStart = undefined;
@@ -436,6 +459,10 @@ export interface PendingFinal {
   location?: string;
   /** The plugin's own switches (e.g. OpenClaw autoCapture); they can only turn capture off. */
   plugin?: { enabled?: boolean; capture?: boolean };
+  /** The plugin had verified the session as eligible for capture (e.g. not a sub-agent) when this was saved. */
+  eligible?: boolean;
+  /** It was a sub-agent session (captured because the plugin allowed sub-agents at the time). */
+  subagent?: boolean;
   acked: number;
   messages: TranscriptMessage[];
   savedAt: number;

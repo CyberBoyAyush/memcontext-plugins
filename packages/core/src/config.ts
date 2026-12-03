@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { readJson } from "./fs.js";
 
-export const VERSION = "0.1.2";
+export const VERSION = "0.1.3";
 export const DEFAULT_API_URL = "https://api.memcontext.in";
 export const DEFAULT_MCP_URL = "https://mcp.memcontext.in/mcp";
 export const DEFAULT_DASHBOARD_URL = "https://app.memcontext.in";
@@ -59,7 +59,7 @@ export const DEFAULT_SETTINGS: Settings = {
   recallOnPrompt: true,
   capture: true,
   startTokens: 900,
-  promptTokens: 450,
+  promptTokens: 300,
   minPromptChars: 12,
   recallTimeoutMs: 4000,
   project: "",

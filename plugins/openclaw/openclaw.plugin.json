@@ -2,7 +2,7 @@
   "id": "openclaw-memcontext",
   "name": "MemContext",
   "description": "Hosted long-term memory for OpenClaw, shared with Claude Code, Codex, Cursor, ChatGPT and every other AI app through MemContext.in.",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "kind": "memory",
   "categories": ["memory"],
   "skills": ["./skills"],

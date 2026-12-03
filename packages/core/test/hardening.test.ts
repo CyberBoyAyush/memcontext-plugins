@@ -259,6 +259,92 @@ describe("sessions first seen mid-way", () => {
     expect(api.ingested.map((i) => [i.sessionId, i.final, i.messages?.length])).toEqual([["p-1", true, 2]]);
   });
 
+  it("a saved final replays only for sessions the plugin confirms (or had confirmed) as eligible", async () => {
+    const { MemoryRuntime } = await import("../src/runtime.js");
+    const { listPendingFinals } = await import("../src/session.js");
+    const cwd = mkdtempSync(join(tmpdir(), "mc-elig-"));
+    const verdicts: Record<string, boolean | undefined> = { "kid-1": undefined, "main-1": undefined };
+    const rt1 = new MemoryRuntime({ client: "amp", cwd, project: "proj", eligibility: async () => undefined });
+    rt1.markEligible("main-1");
+    for (const id of ["kid-1", "main-1"]) {
+      await rt1.capture(id, [{ role: "user", content: `q ${id}` }], false);
+      rt1.remember(id, [{ role: "user", content: `q ${id}` }, { role: "assistant", content: "a" }]);
+    }
+    api.ingested = [];
+    api.failIngest = true;
+    await rt1.end("kid-1");
+    await rt1.end("main-1");
+    api.failIngest = false;
+    // Unknown now: only the final that was confirmed when saved is sent; the other waits (and expires).
+    const rt2 = new MemoryRuntime({ client: "amp", cwd, project: "proj", eligibility: async (id) => verdicts[id] });
+    await rt2.retryPendingFinals();
+    expect(api.ingested.map((i) => i.sessionId)).toEqual(["main-1"]);
+    expect(listPendingFinals("amp").map((p) => p.sessionId)).toEqual(["kid-1"]);
+    // Confirmed ineligible now (e.g. a sub-agent after `subagents` was turned off): dropped, never sent.
+    verdicts["kid-1"] = false;
+    const rt3 = new MemoryRuntime({ client: "amp", cwd, project: "proj", eligibility: async (id) => verdicts[id] });
+    await rt3.retryPendingFinals();
+    expect(api.ingested.map((i) => i.sessionId)).toEqual(["main-1"]);
+    expect(listPendingFinals("amp")).toEqual([]);
+  });
+
+  it("never replays a saved final of a generator session (incl. one saved by an older version)", async () => {
+    const { MemoryRuntime } = await import("../src/runtime.js");
+    const { savePendingFinal, listPendingFinals } = await import("../src/session.js");
+    const { claimOwner } = await import("../src/session.js");
+    const { accountFingerprint } = await import("../src/auth.js");
+    const cwd = mkdtempSync(join(tmpdir(), "mc-gen-"));
+    const account = accountFingerprint() ?? "";
+    claimOwner("amp", "gen-1", account);
+    savePendingFinal({
+      generation: "g1", client: "amp", sessionId: "gen-1", account, project: "proj", workspace: cwd, location: cwd, eligible: true, acked: 0, savedAt: Date.now(),
+      messages: [{ role: "user", content: "Generate a title that will help the user recognize this T3 Code thread weeks later." }, { role: "assistant", content: '{"title":"x"}' }],
+    });
+    api.ingested = [];
+    const rt = new MemoryRuntime({ client: "amp", cwd, project: "proj", eligibility: async () => true });
+    await rt.retryPendingFinals();
+    expect(api.ingested).toEqual([]);
+    expect(listPendingFinals("amp").filter((p) => p.sessionId === "gen-1")).toEqual([]);
+  });
+
+  it("a resumed session never sends an older generator final as its base", async () => {
+    const { MemoryRuntime } = await import("../src/runtime.js");
+    const { savePendingFinal, listPendingFinals, claimOwner } = await import("../src/session.js");
+    const { accountFingerprint } = await import("../src/auth.js");
+    const cwd = mkdtempSync(join(tmpdir(), "mc-base-"));
+    const account = accountFingerprint() ?? "";
+    claimOwner("amp", "base-1", account);
+    savePendingFinal({
+      generation: "b1", client: "amp", sessionId: "base-1", account, project: "proj", workspace: cwd, location: cwd, acked: 0, savedAt: Date.now(),
+      messages: [{ id: "m1", role: "user", content: "You write concise git commit messages.\nDiff: x" }, { id: "m2", role: "assistant", content: "fix: x" }],
+    });
+    api.ingested = [];
+    const rt = new MemoryRuntime({ client: "amp", cwd, project: "proj" });
+    rt.markEligible("base-1");
+    await rt.capture("base-1", [{ id: "m3", role: "user", content: "Now deploy the API" }, { id: "m4", role: "assistant", content: "Deployed." }], true);
+    const sent = api.ingested.flatMap((i) => i.messages?.map((m) => m.content) ?? []);
+    expect(sent).toContain("Now deploy the API");
+    expect(sent).not.toContain("You write concise git commit messages.\nDiff: x");
+    expect(listPendingFinals("amp").filter((p) => p.sessionId === "base-1" && p.generation === "b1")).toEqual([]);
+  });
+
+  it("a saved sub-agent final replays only while sub-agents are allowed", async () => {
+    const { MemoryRuntime } = await import("../src/runtime.js");
+    const { savePendingFinal, listPendingFinals, claimOwner } = await import("../src/session.js");
+    const { accountFingerprint } = await import("../src/auth.js");
+    const cwd = mkdtempSync(join(tmpdir(), "mc-sub-"));
+    const account = accountFingerprint() ?? "";
+    for (const [id, subagent] of [["kid-x", true], ["root-x", false]] as const) {
+      claimOwner("amp", id, account);
+      savePendingFinal({ generation: `g-${id}`, client: "amp", sessionId: id, account, project: "proj", workspace: cwd, location: cwd, eligible: true, ...(subagent ? { subagent: true } : {}), acked: 0, savedAt: Date.now(), messages: [{ role: "user", content: `q ${id}` }, { role: "assistant", content: "a" }] });
+    }
+    api.ingested = [];
+    const rt = new MemoryRuntime({ client: "amp", cwd, project: "proj", eligibility: async () => undefined, subagents: false });
+    await rt.retryPendingFinals();
+    expect(api.ingested.map((i) => i.sessionId)).toEqual(["root-x"]);
+    expect(listPendingFinals("amp").filter((p) => p.sessionId === "kid-x")).toEqual([]);
+  });
+
   it("a running native runtime picks up a newly saved capture opt-out", async () => {
     const { MemoryRuntime } = await import("../src/runtime.js");
     const cwd = mkdtempSync(join(tmpdir(), "mc-live-"));

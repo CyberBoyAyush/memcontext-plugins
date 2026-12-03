@@ -21,9 +21,35 @@ export interface V2PromptEvent {
   prompt: { text: string };
 }
 
+/** One outgoing model message (`@opencode/ai` Message); user messages keep their stored message id. */
+export interface V2RequestMessage {
+  id?: string;
+  role: string;
+  content: unknown;
+}
+
 export interface V2ContextEvent {
   readonly sessionID: string;
   system: V2SystemPart[];
+  /** Outgoing messages (OpenCode 2.x); edits affect only this request, never stored history. */
+  messages?: V2RequestMessage[];
+}
+
+/** The parts of Session.Info this plugin reads. */
+export interface V2SessionInfo {
+  id?: string;
+  parentID?: string;
+  title?: string;
+}
+
+export interface V2ToolInfo {
+  readonly id: string;
+  options?: Record<string, unknown>;
+}
+
+export interface V2ToolEditor {
+  get(id: string): V2ToolInfo | undefined;
+  update(id: string, update: (tool: { options?: Record<string, unknown> }) => void): void;
 }
 
 export interface V2McpRemoteConfig {
@@ -93,9 +119,14 @@ export interface V2Context {
   readonly session: {
     hook<K extends keyof V2Hooks>(name: K, callback: (event: V2Hooks[K]) => Promise<void> | void): Promise<Registration>;
     context(input: { sessionID: string }): Promise<readonly V2SessionMessage[]>;
+    get?(input: { sessionID: string }): Promise<V2SessionInfo | { data?: V2SessionInfo } | undefined>;
   };
   readonly mcp: { transform(callback: (editor: V2McpEditor) => void): Promise<Registration> };
   readonly skill: { transform(callback: (editor: V2SkillEditor) => void): Promise<Registration> };
+  readonly tool?: {
+    list(): Promise<readonly V2ToolInfo[]>;
+    transform(callback: (editor: V2ToolEditor) => void): Promise<Registration>;
+  };
   readonly event: { subscribe<T extends V2EventType>(options: { types?: readonly T[]; signal?: AbortSignal }): AsyncIterable<V2Event> };
 }
 
@@ -129,6 +160,7 @@ export interface V1MessageWithParts {
 export interface V1Client {
   session: {
     messages(options: { path: { id: string } }): Promise<{ data?: V1MessageWithParts[] } | V1MessageWithParts[] | undefined>;
+    get?(options: { path: { id: string } }): Promise<{ data?: V2SessionInfo } | V2SessionInfo | undefined>;
   };
 }
 
